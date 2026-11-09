@@ -19,6 +19,7 @@ public static class Commands
         root.Subcommands.Add(Catalogs(env));
         root.Subcommands.Add(Categories(env));
         root.Subcommands.Add(ExportCommand.Create(env, UrlOption));
+        root.Subcommands.Add(ImportCommand.Create(env, UrlOption));
         return root;
     }
 
@@ -168,7 +169,7 @@ public static class Commands
         {
             return await action().ConfigureAwait(false);
         }
-        catch (Exception ex) when (ex is CliException or VcApiException or ArgumentException or Files.ExportFormatException or IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is CliException or VcApiException or ArgumentException or Files.ExportFormatException or Files.ImportFileException or IOException or UnauthorizedAccessException)
         {
             await env.Error.WriteLineAsync("error: " + ex.Message).ConfigureAwait(false);
             return Fatal;

@@ -136,6 +136,11 @@ internal sealed class PropertyValueDto
     public JsonElement Value { get; set; }
 
     public bool IsInherited { get; set; }
+
+    /// <summary>Every other field (id, propertyId, propertyName, valueType, valueId, alias…), kept so a value
+    /// written back with <c>replace /properties/{i}/values</c> is unchanged apart from its text.</summary>
+    [System.Text.Json.Serialization.JsonExtensionData]
+    public Dictionary<string, JsonElement>? Extra { get; set; }
 }
 #pragma warning restore CA2227
 #pragma warning restore CA1819

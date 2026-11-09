@@ -4,7 +4,7 @@ Command-line tool that exports Virto Commerce catalog product texts (names, desc
 
 Story: [VCST-6666](https://virtocommerce.atlassian.net/browse/VCST-6666). Plan: [docs/VCST-6666-development-plan.md](docs/VCST-6666-development-plan.md).
 
-> Status: Phase 3 done. `login`, `logout`, `catalogs`, `categories` and `export` work; `import` comes in Phase 4.
+> Status: Phase 4 done. All commands work: `login`, `logout`, `catalogs`, `categories`, `export`, `import`. Next: robustness and UX (Phase 5).
 
 ## Usage
 
@@ -13,6 +13,8 @@ vc-translate login --url https://admin.example.com     # prompts for the API key
 vc-translate catalogs                                  # id, name, default and other languages
 vc-translate categories --catalog "B2B Demo Catalog"   # tree with path, code and id (what --category accepts)
 vc-translate export --catalog "B2B Demo Catalog" --category "Car, SUV and Van" --include-subcategories --include-variations
+vc-translate import B2B-Demo-Catalog_06f59_20261103-0946_translated.xlsx --dry-run   # writes only <file>.results.xlsx
+vc-translate import B2B-Demo-Catalog_06f59_20261103-0946_translated.xlsx
 vc-translate logout
 ```
 
@@ -34,6 +36,13 @@ vc-translate logout
 | `-o, --output <file or folder>` | Default `<catalog>_<yyyyMMdd-HHmm>.xlsx` in the current folder; `--force` overwrites |
 
 The workbook has three sheets: **Translations** (translators fill only the white `Translation: <lang>` columns), **Instructions** and **Export Info**.
+### Import
+
+`import <file>` reads the workbook (or a CSV with `--catalog`), checks the catalog against the file's Export Info, and stops before writing anything if the key lacks `catalog:update` (a `--dry-run` only needs `catalog:read`).
+Products are processed in batches of 20 (`--batch-size`): each batch is read fresh, merged with rules BR-1…BR-9 (empty cell keeps, `[DELETE]` removes, a source changed since export is `Stale` unless `--accept-stale`), and saved with one JSON Patch per product.
+Every patch pins what it read with JSON Patch `test` operations, so a product edited in the back office during the import is reported as an error instead of being overwritten. Products with nothing to change are not saved, so importing the same file twice changes nothing.
+`<file>.results.xlsx` lists every row with `Action: <lang>` (Applied, Unchanged, Deleted, Stale, Error, Skipped) and `Message: <lang>`, plus a Summary sheet. Exit code 0: all rows applied, unchanged or skipped; 2: some rows rejected; 1: fatal error, nothing written.
+
 Only multilanguage, non-dictionary properties are exported; a multivalue property gets one row per value (`property:Features[2]`), pairing languages by the order the platform returns the values.
 
 - **API key:** create one in the back office under Security > Users > (user) > API keys. Export needs `catalog:read`, import needs `catalog:update`.
