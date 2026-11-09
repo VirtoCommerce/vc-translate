@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/vc-translate/vc-translate.csproj" />
+    <Project Path="src/VirtoCommerce.CatalogTranslation.Client/VirtoCommerce.CatalogTranslation.Client.csproj" />
+    <Project Path="src/VirtoCommerce.CatalogTranslation.Core/VirtoCommerce.CatalogTranslation.Core.csproj" />
+    <Project Path="src/VirtoCommerce.CatalogTranslation.Files/VirtoCommerce.CatalogTranslation.Files.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/VirtoCommerce.CatalogTranslation.Client.Tests/VirtoCommerce.CatalogTranslation.Client.Tests.csproj" />
+    <Project Path="tests/VirtoCommerce.CatalogTranslation.Core.Tests/VirtoCommerce.CatalogTranslation.Core.Tests.csproj" />
+    <Project Path="tests/VirtoCommerce.CatalogTranslation.Files.Tests/VirtoCommerce.CatalogTranslation.Files.Tests.csproj" />
+  </Folder>
+</Solution>

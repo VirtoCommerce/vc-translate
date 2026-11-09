@@ -1,0 +1,17 @@
+<Project>
+  <PropertyGroup>
+    <TargetFrameworks>net8.0;net10.0</TargetFrameworks>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <VersionPrefix>0.1.0</VersionPrefix>
+    <Authors>Virto Commerce</Authors>
+    <Company>Virto Commerce</Company>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <RepositoryUrl>https://github.com/VirtoCommerce/vc-translate</RepositoryUrl>
+    <Description>Excel/CSV round trip of Virto Commerce catalog product translations (VCST-6666).</Description>
+  </PropertyGroup>
+</Project>

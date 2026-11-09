@@ -1,0 +1,3 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Pure rules: field keys, source digest, merge engine, HTML allow-list, formula guard. No HTTP, no file formats. -->
+</Project>

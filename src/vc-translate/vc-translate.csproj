@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>VirtoCommerce.CatalogTranslation.Cli</RootNamespace>
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>vc-translate</ToolCommandName>
+    <PackageId>VirtoCommerce.Translate</PackageId>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\VirtoCommerce.CatalogTranslation.Client\VirtoCommerce.CatalogTranslation.Client.csproj" />
+    <ProjectReference Include="..\VirtoCommerce.CatalogTranslation.Files\VirtoCommerce.CatalogTranslation.Files.csproj" />
+  </ItemGroup>
+</Project>

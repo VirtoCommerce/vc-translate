@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Typed Virto Commerce REST client: catalog reader, product patch builder/writer, permission probe. -->
+  <ItemGroup>
+    <ProjectReference Include="..\VirtoCommerce.CatalogTranslation.Core\VirtoCommerce.CatalogTranslation.Core.csproj" />
+  </ItemGroup>
+</Project>
