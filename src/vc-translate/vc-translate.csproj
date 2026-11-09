@@ -10,4 +10,8 @@
     <ProjectReference Include="..\VirtoCommerce.CatalogTranslation.Client\VirtoCommerce.CatalogTranslation.Client.csproj" />
     <ProjectReference Include="..\VirtoCommerce.CatalogTranslation.Files\VirtoCommerce.CatalogTranslation.Files.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Devlooped.CredentialManager" Version="2.7.0" />
+    <PackageReference Include="System.CommandLine" Version="2.0.14" />
+  </ItemGroup>
 </Project>

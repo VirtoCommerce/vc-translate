@@ -3,4 +3,7 @@
   <ItemGroup>
     <ProjectReference Include="..\VirtoCommerce.CatalogTranslation.Core\VirtoCommerce.CatalogTranslation.Core.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="VirtoCommerce.CatalogTranslation.Client.Tests" />
+  </ItemGroup>
 </Project>

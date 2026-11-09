@@ -1,0 +1,86 @@
+using System.Text;
+
+using VirtoCommerce.CatalogTranslation.Client;
+
+namespace VirtoCommerce.CatalogTranslation.Cli;
+
+/// <summary>A user-facing error: printed as <c>error: message</c>, exit code 1.</summary>
+public sealed class CliException : Exception
+{
+    public CliException()
+    {
+    }
+
+    public CliException(string message)
+        : base(message)
+    {
+    }
+
+    public CliException(string message, Exception innerException)
+        : base(message, innerException)
+    {
+    }
+}
+
+/// <summary>Everything the commands touch outside the process, so tests can replace it.</summary>
+public sealed class CliEnvironment
+{
+    public required TextWriter Out { get; init; }
+
+    public required TextWriter Error { get; init; }
+
+    public required Func<string, string?> GetEnvironmentVariable { get; init; }
+
+    public required ISecretStore Secrets { get; init; }
+
+    public required ISettingsStore Settings { get; init; }
+
+    /// <summary>Reads a secret: hidden console input, or one line from redirected stdin.</summary>
+    public required Func<string, string?> ReadSecret { get; init; }
+
+    public Func<VcConnection, VcApiClient> CreateClient { get; init; } = static c => new VcApiClient(c);
+
+    public static CliEnvironment CreateDefault() => new()
+    {
+        Out = Console.Out,
+        Error = Console.Error,
+        GetEnvironmentVariable = Environment.GetEnvironmentVariable,
+        Secrets = new OsSecretStore(),
+        Settings = new FileSettingsStore(FileSettingsStore.DefaultPath(Environment.GetEnvironmentVariable)),
+        ReadSecret = ReadConsoleSecret,
+    };
+
+    private static string? ReadConsoleSecret(string prompt)
+    {
+        if (Console.IsInputRedirected)
+        {
+            return Console.In.ReadLine();
+        }
+
+        Console.Error.Write(prompt);
+        StringBuilder sb = new();
+        while (true)
+        {
+            ConsoleKeyInfo key = Console.ReadKey(intercept: true);
+            if (key.Key == ConsoleKey.Enter)
+            {
+                break;
+            }
+
+            if (key.Key == ConsoleKey.Backspace)
+            {
+                if (sb.Length > 0)
+                {
+                    sb.Length--;
+                }
+            }
+            else if (!char.IsControl(key.KeyChar))
+            {
+                sb.Append(key.KeyChar);
+            }
+        }
+
+        Console.Error.WriteLine();
+        return sb.ToString();
+    }
+}
