@@ -14,4 +14,7 @@
     <PackageReference Include="Devlooped.CredentialManager" Version="2.7.0" />
     <PackageReference Include="System.CommandLine" Version="2.0.14" />
   </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="VirtoCommerce.CatalogTranslation.Cli.Tests" />
+  </ItemGroup>
 </Project>

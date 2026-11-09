@@ -391,15 +391,17 @@ public class MergeEngineTests
         Assert.Equal(RowAction.Error, De(MergeEngine.Evaluate(Row("description:FullReview", de: "<p>x</p>"), Drill(), Languages, options)).Action);
     }
 
-    // ---- BR-8: formula guard ----
+    // ---- BR-8: the reader un-escapes; the engine takes text literally ----
 
-    [Fact]
-    public void Escaped_formula_is_unescaped_on_import()
+    [Theory]
+    [InlineData("-Glasfaser")]
+    [InlineData("'=quoted on purpose")]
+    public void Formula_like_text_is_applied_literally(string cell)
     {
-        LanguageDecision d = De(MergeEngine.Evaluate(Row("property:Material", de: "'-Glasfaser"), Drill(), Languages));
+        LanguageDecision d = De(MergeEngine.Evaluate(Row("property:Material", de: cell), Drill(), Languages));
 
         Assert.Equal(RowAction.Apply, d.Action);
-        Assert.Equal("-Glasfaser", d.NewValue);
+        Assert.Equal(cell, d.NewValue);
     }
 
     // ---- BR-7: idempotency ----
@@ -412,7 +414,7 @@ public class MergeEngineTests
         [
             Row("name", de: "Akku-Bohrer 18V", fr: "Perceuse 18V", row: 2),
             Row("description:FullReview", de: "<p>Neu</p>", fr: "", row: 3),
-            Row("property:Material", de: "'=Glasfaser", fr: "[DELETE]", row: 4),
+            Row("property:Material", de: "=Glasfaser", fr: "[DELETE]", row: 4),
             Row("property:Features[1]", de: "[DELETE]", fr: "Moteur", row: 5),
             Row("property:Voltage", de: "18", row: 6),
         ];

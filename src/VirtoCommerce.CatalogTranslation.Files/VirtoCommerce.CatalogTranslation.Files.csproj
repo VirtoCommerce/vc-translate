@@ -3,4 +3,10 @@
   <ItemGroup>
     <ProjectReference Include="..\VirtoCommerce.CatalogTranslation.Core\VirtoCommerce.CatalogTranslation.Core.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="ClosedXML" Version="0.105.1" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="VirtoCommerce.CatalogTranslation.Files.Tests" />
+  </ItemGroup>
 </Project>

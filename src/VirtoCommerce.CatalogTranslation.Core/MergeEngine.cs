@@ -64,7 +64,8 @@ public sealed class MergeOptions
 /// <item>BR-6: description HTML outside the allow-list → Error.</item>
 /// <item>BR-2/BR-7: equal to the current value after normalization → Unchanged; otherwise Apply.</item>
 /// </list>
-/// Cell text is un-escaped (BR-8) and normalized (<see cref="TextNormalizer"/>) before comparison and writing.
+/// Cell text is normalized (<see cref="TextNormalizer"/>) before comparison and writing. It must already be literal:
+/// undoing the BR-8 formula escape is the file reader's job (CSV only; XLSX uses Excel's quote prefix).
 /// </remarks>
 public static class MergeEngine
 {
@@ -206,7 +207,7 @@ public static class MergeEngine
         }
 
         string staleNote = staleOverridden ? " (stale, accepted with --accept-stale)" : string.Empty;
-        string value = TextNormalizer.Normalize(FormulaGuard.Unescape(cell!.Trim()));
+        string value = TextNormalizer.Normalize(cell);
 
         // BR-2: [DELETE]
         if (string.Equals(value, DeleteMarker, StringComparison.OrdinalIgnoreCase))

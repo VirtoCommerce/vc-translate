@@ -50,6 +50,8 @@ public sealed class CategoryTree
 
     public IReadOnlyList<CategoryNode> Roots => ChildrenOf(null);
 
+    public bool TryGet(string id, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out CategoryNode? node) => _byId.TryGetValue(id, out node);
+
     public IReadOnlyList<CategoryNode> ChildrenOf(string? id) => _children.TryGetValue(id ?? string.Empty, out List<CategoryNode>? c) ? c : [];
 
     /// <summary>All categories depth-first, children sorted by name.</summary>

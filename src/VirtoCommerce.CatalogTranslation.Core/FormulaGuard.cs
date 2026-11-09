@@ -1,8 +1,8 @@
 namespace VirtoCommerce.CatalogTranslation.Core;
 
 /// <summary>
-/// BR-8 formula-injection guard. On export a cell that starts with <c>= + - @</c> (or tab / CR, per OWASP) gets a
-/// leading apostrophe; on import that apostrophe is removed again.
+/// BR-8 formula-injection guard for CSV. On export a cell that starts with <c>= + - @</c> (or tab / CR, per OWASP) gets a
+/// leading apostrophe; the CSV reader removes it again. XLSX uses Excel's quote prefix instead, which keeps the text unchanged.
 /// </summary>
 /// <remarks>
 /// A value that already starts with an apostrophe followed by a trigger character or another apostrophe is escaped

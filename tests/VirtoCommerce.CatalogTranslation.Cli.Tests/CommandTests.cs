@@ -38,6 +38,10 @@ internal sealed class Harness
 
     public string? TypedSecret { get; set; }
 
+    public string WorkingDirectory { get; set; } = Path.GetTempPath();
+
+    public DateTimeOffset Now { get; set; } = new(2026, 11, 9, 9, 46, 0, TimeSpan.Zero);
+
     public List<VcConnection> Connections { get; } = [];
 
     public Func<StubRequest, HttpResponseMessage> Platform { get; set; } = _ => StubHandler.Status(HttpStatusCode.NotFound);
@@ -52,6 +56,9 @@ internal sealed class Harness
             Secrets = Secrets,
             Settings = Settings,
             ReadSecret = _ => TypedSecret,
+            WorkingDirectory = WorkingDirectory,
+            Now = () => Now,
+            ToolVersion = "9.9.9-test",
             CreateClient = c =>
             {
                 Connections.Add(c);

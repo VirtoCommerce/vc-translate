@@ -40,6 +40,15 @@ public sealed class CliEnvironment
 
     public Func<VcConnection, VcApiClient> CreateClient { get; init; } = static c => new VcApiClient(c);
 
+    public Func<DateTimeOffset> Now { get; init; } = static () => DateTimeOffset.UtcNow;
+
+    /// <summary>Base for relative paths (<c>--output</c>, <c>--sku-file</c>).</summary>
+    public string WorkingDirectory { get; init; } = Environment.CurrentDirectory;
+
+    public string ToolVersion { get; init; } = typeof(CliEnvironment).Assembly
+        .GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false)
+        .OfType<System.Reflection.AssemblyInformationalVersionAttribute>().FirstOrDefault()?.InformationalVersion ?? "unknown";
+
     public static CliEnvironment CreateDefault() => new()
     {
         Out = Console.Out,

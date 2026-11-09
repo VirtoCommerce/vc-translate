@@ -65,3 +65,78 @@ internal sealed class CurrentUserDto
 }
 #pragma warning restore CA1819
 #pragma warning restore CA1812
+
+#pragma warning disable CA1812
+#pragma warning disable CA1819
+#pragma warning disable CA2227 // DTO collections are set by the serializer
+
+internal sealed class ProductDto
+{
+    public string? Id { get; set; }
+
+    public string? Code { get; set; }
+
+    public string? Name { get; set; }
+
+    public string? MainProductId { get; set; }
+
+    public string? CategoryId { get; set; }
+
+    public string? CatalogId { get; set; }
+
+    public LocalizedStringDto? LocalizedName { get; set; }
+
+    public ReviewDto[]? Reviews { get; set; }
+
+    public PropertyDto[]? Properties { get; set; }
+
+    public ProductDto[]? Variations { get; set; }
+}
+
+/// <summary><c>LocalizedString</c> on the wire: <c>{"values": {"en-US": "..."}}</c> (finding S3).</summary>
+internal sealed class LocalizedStringDto
+{
+    public Dictionary<string, string?>? Values { get; set; }
+}
+
+internal sealed class ReviewDto
+{
+    public string? Id { get; set; }
+
+    public string? LanguageCode { get; set; }
+
+    public string? ReviewType { get; set; }
+
+    public string? Content { get; set; }
+
+    public bool IsInherited { get; set; }
+}
+
+internal sealed class PropertyDto
+{
+    public string? Id { get; set; }
+
+    public string? Name { get; set; }
+
+    public string? ValueType { get; set; }
+
+    public bool Multivalue { get; set; }
+
+    public bool Multilanguage { get; set; }
+
+    public bool Dictionary { get; set; }
+
+    public PropertyValueDto[]? Values { get; set; }
+}
+
+internal sealed class PropertyValueDto
+{
+    public string? LanguageCode { get; set; }
+
+    public JsonElement Value { get; set; }
+
+    public bool IsInherited { get; set; }
+}
+#pragma warning restore CA2227
+#pragma warning restore CA1819
+#pragma warning restore CA1812

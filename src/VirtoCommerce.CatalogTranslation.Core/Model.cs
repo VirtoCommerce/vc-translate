@@ -112,7 +112,7 @@ public sealed class ImportRow
 
     public string? SourceDigest { get; init; }
 
-    /// <summary>Cells of the <c>Translation: &lt;lang&gt;</c> columns as read (still formula-escaped). Null or blank = empty.</summary>
+    /// <summary>Cells of the <c>Translation: &lt;lang&gt;</c> columns as literal text (the reader has already undone any CSV formula escape). Null or blank = empty.</summary>
     public IReadOnlyDictionary<string, string?> Translations
     {
         get => _translations;

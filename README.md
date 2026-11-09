@@ -4,7 +4,7 @@ Command-line tool that exports Virto Commerce catalog product texts (names, desc
 
 Story: [VCST-6666](https://virtocommerce.atlassian.net/browse/VCST-6666). Plan: [docs/VCST-6666-development-plan.md](docs/VCST-6666-development-plan.md).
 
-> Status: Phase 2 done. `login`, `logout`, `catalogs` and `categories` work; `export` and `import` come in Phases 3–4.
+> Status: Phase 3 done. `login`, `logout`, `catalogs`, `categories` and `export` work; `import` comes in Phase 4.
 
 ## Usage
 
@@ -12,8 +12,29 @@ Story: [VCST-6666](https://virtocommerce.atlassian.net/browse/VCST-6666). Plan: 
 vc-translate login --url https://admin.example.com     # prompts for the API key, checks it, saves it
 vc-translate catalogs                                  # id, name, default and other languages
 vc-translate categories --catalog "B2B Demo Catalog"   # tree with path, code and id (what --category accepts)
+vc-translate export --catalog "B2B Demo Catalog" --category "Car, SUV and Van" --include-subcategories --include-variations
 vc-translate logout
 ```
+
+### Export options
+
+| Option | Meaning |
+| --- | --- |
+| `--catalog <id or name>` | Required. The whole catalog when nothing else is selected |
+| `--category <id, code or path>` | Repeatable. Products directly in these categories |
+| `--include-subcategories` | Also products in all their child categories |
+| `--include-variations` | Add variation rows under each main product (only values the variation owns) |
+| `--sku <code>`, `--sku-file <file>` | Specific products, added to the category selection. Unknown codes are listed as warnings |
+| `--exclude-category <id, code or path>` | Leave out products of these categories and their sub-categories |
+| `--languages de-DE,fr-FR` | Target languages. Default: all non-default catalog languages |
+| `--fields name,description,properties` | Field groups. Default: all |
+| `--status missing` | Only rows with an empty target in at least one selected language |
+| `--split-by-language` | One workbook per language |
+| `--format xlsx\|csv` | Default `xlsx`. CSV is UTF-8 with BOM, comma-separated |
+| `-o, --output <file or folder>` | Default `<catalog>_<yyyyMMdd-HHmm>.xlsx` in the current folder; `--force` overwrites |
+
+The workbook has three sheets: **Translations** (translators fill only the white `Translation: <lang>` columns), **Instructions** and **Export Info**.
+Only multilanguage, non-dictionary properties are exported; a multivalue property gets one row per value (`property:Features[2]`), pairing languages by the order the platform returns the values.
 
 - **API key:** create one in the back office under Security > Users > (user) > API keys. Export needs `catalog:read`, import needs `catalog:update`.
 - **Where the key is kept:** `login` saves it in the OS credential store (Windows Credential Manager, macOS Keychain, Linux libsecret) per platform URL. The URL itself goes to `settings.json` in the user's application-data folder (`VC_TRANSLATE_HOME` overrides the folder). The key is never written to files or logs.

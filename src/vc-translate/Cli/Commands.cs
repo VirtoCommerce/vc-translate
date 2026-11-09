@@ -18,6 +18,7 @@ public static class Commands
         root.Subcommands.Add(Logout(env));
         root.Subcommands.Add(Catalogs(env));
         root.Subcommands.Add(Categories(env));
+        root.Subcommands.Add(ExportCommand.Create(env, UrlOption));
         return root;
     }
 
@@ -27,7 +28,7 @@ public static class Commands
         return await parse.InvokeAsync(new InvocationConfiguration { Output = env.Out, Error = env.Error }, cancellationToken).ConfigureAwait(false);
     }
 
-    private static Option<string> UrlOption() => new("--url")
+    internal static Option<string> UrlOption() => new("--url")
     {
         Description = "Platform URL, e.g. https://admin.example.com. Default: VC_URL, then the URL saved by login.",
     };
@@ -146,7 +147,7 @@ public static class Commands
         return cmd;
     }
 
-    private static VcApiClient Connect(CliEnvironment env, string? url)
+    internal static VcApiClient Connect(CliEnvironment env, string? url)
     {
         VcConnection connection = ConnectionResolver.Resolve(url, env);
         WarnIfInsecure(env, connection);
@@ -161,13 +162,13 @@ public static class Commands
         }
     }
 
-    private static async Task<int> Guard(CliEnvironment env, Func<Task<int>> action)
+    internal static async Task<int> Guard(CliEnvironment env, Func<Task<int>> action)
     {
         try
         {
             return await action().ConfigureAwait(false);
         }
-        catch (Exception ex) when (ex is CliException or VcApiException or ArgumentException)
+        catch (Exception ex) when (ex is CliException or VcApiException or ArgumentException or Files.ExportFormatException or IOException or UnauthorizedAccessException)
         {
             await env.Error.WriteLineAsync("error: " + ex.Message).ConfigureAwait(false);
             return Fatal;
