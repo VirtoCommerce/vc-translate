@@ -4,7 +4,7 @@ Command-line tool that exports Virto Commerce catalog product texts (names, desc
 
 Story: [VCST-6666](https://virtocommerce.atlassian.net/browse/VCST-6666). Plan: [docs/VCST-6666-development-plan.md](docs/VCST-6666-development-plan.md).
 
-> Status: Phase 0 done (skeleton, local platform, API spikes). No commands work yet.
+> Status: Phase 1 done (Core library: field keys, source digest, merge rules BR-1…BR-9, HTML allow-list, formula guard). No commands work yet.
 
 ## Layout
 
