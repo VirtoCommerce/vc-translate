@@ -6,6 +6,8 @@
 - Rows whose source text changed since the export are rejected.
 - A dry run shows every change before anything is written.
 
+To try it on a local platform with ready-made workbooks, see the [demo guide](demo/README.md).
+
 Story: [VCST-6666](https://virtocommerce.atlassian.net/browse/VCST-6666). Plan: [docs/VCST-6666-development-plan.md](docs/VCST-6666-development-plan.md).
 
 ## Install
@@ -285,6 +287,7 @@ CI (`.github/workflows/ci.yml`) builds and tests on Windows, macOS and Linux. It
 - its own PostgreSQL cluster on port 5433;
 - the platform on http://localhost:10646;
 - an API key in the git-ignored `spikes/.vc-local.env`;
-- the seeded test catalog `vcst6666-test`.
+- the seeded test catalog `vcst6666-test`;
+- the Vue back office (module `VirtoCommerce.AdminShell`) at the same URL. Since platform 3.1095 the back office is a separate module.
 
 `env/start-platform.ps1` and `env/stop-platform.ps1` start and stop it. `spikes/seed-test-catalog.ps1 -Force` resets the test catalog.
