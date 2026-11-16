@@ -123,6 +123,58 @@ public class ProductPatchBuilderTests
     }
 
     [Fact]
+    public void Deleting_one_value_of_a_list_does_not_shift_the_next_ones()
+    {
+        // Features has en-US [1] "LED work light", [2] "Brushless motor" and de-DE [1] "LED-Licht": [n] means the value as read
+        List<JsonElement> both = Ops(Dto(Drill()), ("property:Features[1]", Delete("en-US")), ("property:Features[2]", Delete("en-US")));
+        List<JsonElement> mixed = Ops(Dto(Drill()), ("property:Features[1]", Delete("en-US")), ("property:Features[2]", Apply("en-US", "Brushless")));
+
+        Assert.Equal(["LED-Licht"], both[3].GetProperty("value").EnumerateArray().Select(v => v.GetProperty("value").GetString()));
+        Assert.Equal(["Brushless", "LED-Licht"], mixed[3].GetProperty("value").EnumerateArray().Select(v => v.GetProperty("value").GetString()));
+    }
+
+    [Fact]
+    public void New_values_get_ids_that_sort_in_file_order()
+    {
+        // the platform returns values sorted by id; two values created in one save must keep [1], [2]
+        List<JsonElement> ops = Ops(Dto(Drill()),
+            ("property:Features[2]", Apply("de-DE", "Bürstenlos")),
+            ("property:Features[3]", Apply("de-DE", "Zwei Gänge")));
+
+        List<string> ids = ops[3].GetProperty("value").EnumerateArray()
+            .Where(v => v.GetProperty("languageCode").GetString() == "de-DE" && v.GetProperty("value").GetString() != "LED-Licht")
+            .Select(v => v.GetProperty("id").GetString()!).ToList();
+        Assert.Equal(2, ids.Count);
+        Assert.True(string.CompareOrdinal(ids[0], ids[1]) < 0, string.Join(" ", ids));
+    }
+
+    [Fact]
+    public void Value_ids_are_ordered_within_one_millisecond_and_follow_the_floor()
+    {
+        Func<DateTimeOffset> clock = ValueIds.Clock;
+        try
+        {
+            DateTimeOffset now = new(2026, 11, 16, 12, 0, 0, TimeSpan.Zero);
+            ValueIds.Clock = () => now;
+            List<string> ids = Enumerable.Range(0, 5000).Select(_ => ValueIds.Next(null)).ToList();
+
+            Assert.Equal(ids.Order(StringComparer.Ordinal), ids);
+            Assert.Matches("^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$", ids[0]);
+            Assert.True(Guid.TryParse(ids[^1], out _));
+
+            // an older random GUID that sorts above the new time-based ids
+            string floor = "f3c1a2b4-0000-4000-8000-000000000000";
+            string after = ValueIds.Next(floor);
+            Assert.True(string.CompareOrdinal(after, floor) > 0, after);
+            Assert.True(string.CompareOrdinal(ValueIds.Next(floor), after) > 0);
+        }
+        finally
+        {
+            ValueIds.Clock = clock;
+        }
+    }
+
+    [Fact]
     public void Property_values_keep_their_other_fields()
     {
         ProductDto dto = Dto(Product("x", "X", "X", properties:

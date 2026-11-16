@@ -161,10 +161,15 @@ internal static class ProductPatchBuilder
             // inherited values aren't stored on this product; writing them would create owned copies
             List<PropertyValueDto?> values = (property.Values ?? []).Where(v => !v.IsInherited).Cast<PropertyValueDto?>().ToList();
             PropertyValueDto? template = values.FirstOrDefault();
+            List<PropertyValueDto?> original = [.. values];
+
+            // [n] is the n-th value of the language as read, so positions come from the read, not from the edited
+            // list (a [DELETE] of [1] must not shift [2])
+            List<string?> languages = values.Select(v => v!.LanguageCode?.Trim()).ToList();
             foreach ((FieldKey field, LanguageDecision d) in group.OrderBy(w => w.Field.Index ?? 1))
             {
-                List<int> positions = values.Select((v, i) => (v, i))
-                    .Where(x => x.v is not null && string.Equals(x.v.LanguageCode?.Trim(), d.Language, StringComparison.OrdinalIgnoreCase))
+                List<int> positions = languages.Select((l, i) => (l, i))
+                    .Where(x => string.Equals(x.l, d.Language, StringComparison.OrdinalIgnoreCase))
                     .Select(x => x.i).ToList();
                 int n = (field.Index ?? 1) - 1;
                 if (d.Action == RowAction.Delete)
@@ -180,7 +185,10 @@ internal static class ProductPatchBuilder
                 }
                 else
                 {
-                    values.Add(NewValue(property, template, d.Language, d.NewValue!));
+                    // the platform returns a property's values sorted by id: the new value's id must sort after the
+                    // language's existing values and after the values added before it, or [n] pairs differently next time
+                    string? floor = positions.Select(i => Id(values[i]) ?? Id(original[i])).Where(id => id is not null).Max(StringComparer.Ordinal);
+                    values.Add(NewValue(property, template, d.Language, d.NewValue!, ValueIds.Next(floor)));
                 }
             }
 
@@ -189,11 +197,15 @@ internal static class ProductPatchBuilder
         }
     }
 
-    private static PropertyValueDto NewValue(PropertyDto property, PropertyValueDto? template, string language, string text)
+    private static string? Id(PropertyValueDto? value) =>
+        value?.Extra is { } extra && extra.TryGetValue("id", out JsonElement id) && id.ValueKind == JsonValueKind.String ? id.GetString() : null;
+
+    private static PropertyValueDto NewValue(PropertyDto property, PropertyValueDto? template, string language, string text, string id)
     {
         string[] own = ["id", "valueId", "alias", "createdDate", "modifiedDate", "createdBy", "modifiedBy", "outerId"];
         Dictionary<string, JsonElement> extra = template?.Extra?.Where(kv => !own.Contains(kv.Key, StringComparer.OrdinalIgnoreCase))
             .ToDictionary(kv => kv.Key, kv => kv.Value) ?? [];
+        extra["id"] = JsonSerializer.SerializeToElement(id);
         extra.TryAdd("propertyId", JsonSerializer.SerializeToElement(property.Id));
         extra.TryAdd("propertyName", JsonSerializer.SerializeToElement(property.Name));
         extra.TryAdd("valueType", JsonSerializer.SerializeToElement(property.ValueType ?? "ShortText"));
@@ -202,4 +214,54 @@ internal static class ProductPatchBuilder
 
     /// <summary>JSON Pointer escaping (RFC 6901): <c>~</c> → <c>~0</c>, <c>/</c> → <c>~1</c>.</summary>
     internal static string Escape(string segment) => segment.Replace("~", "~0", StringComparison.Ordinal).Replace("/", "~1", StringComparison.Ordinal);
+}
+
+/// <summary>
+/// Ids for new property values that sort (ordinally) in the order they are created: UUID version 7 layout with a
+/// monotonic 12-bit counter in place of random bits, so two values added in the same millisecond keep their order.
+/// </summary>
+internal static class ValueIds
+{
+    private static readonly object Gate = new();
+    private static long _lastMs;
+    private static int _sequence;
+
+    internal static Func<DateTimeOffset> Clock { get; set; } = static () => DateTimeOffset.UtcNow;
+
+    /// <summary>The next id, greater than <paramref name="floor"/> (an existing id the new one must follow).</summary>
+    public static string Next(string? floor)
+    {
+        long ms;
+        int sequence;
+        lock (Gate)
+        {
+            ms = Math.Max(Clock().ToUnixTimeMilliseconds(), _lastMs);
+            if (ms == _lastMs)
+            {
+                if (++_sequence > 0xFFF)
+                {
+                    ms++;
+                    _sequence = 0;
+                }
+            }
+            else
+            {
+                _sequence = 0;
+            }
+
+            _lastMs = ms;
+            sequence = _sequence;
+        }
+
+        Span<byte> random = stackalloc byte[8];
+        System.Security.Cryptography.RandomNumberGenerator.Fill(random);
+        random[0] = (byte)(0x80 | (random[0] & 0x3F));
+        string id = string.Create(System.Globalization.CultureInfo.InvariantCulture,
+            $"{ms >> 16:x8}-{ms & 0xFFFF:x4}-{0x7000 | sequence:x4}-{Convert.ToHexString(random[..2]).ToLowerInvariant()}-{Convert.ToHexString(random[2..]).ToLowerInvariant()}");
+
+        // ids from older platforms (random GUIDs) can sort above a new time-based id: extend the floor instead
+        return floor is not null && string.CompareOrdinal(id, floor) <= 0
+            ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{floor}-{ms & 0xFFFFFF:x6}{sequence:x3}")
+            : id;
+    }
 }

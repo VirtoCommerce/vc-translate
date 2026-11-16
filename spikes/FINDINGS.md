@@ -53,6 +53,14 @@ Any save of a **main product that has variations** returns 500: single PATCH, bu
 ### F9 · Tooling note
 Windows PowerShell 5.1 decodes response bodies as Latin-1 unless told otherwise, and that silently corrupted text on a read-modify-write. The .NET client must always decode with UTF-8 explicitly and send `charset=utf-8`. Add a round-trip test with ä ö ü ß é.
 
+### F10 · Property values come back sorted by id (found in Phase 7)
+The catalog returns a product's property values sorted by `id`. New ids are time-ordered GUIDs (UUID v7), but values created in the same save share the millisecond and differ only in random bits. So two values added together come back in random order. In the 10k-product run, 4,903 of 10,000 products got their two new German `Features` values swapped, and the next import "fixed" them again (not idempotent, AC8).
+- **Workaround in the tool:** new values are sent with client-made ids that sort in file order and after the language's existing values. The platform keeps ids the client sends.
+- **Worth raising with the catalog team:** keep the order values are saved in, for example with a sort-order column.
+
+### F11 · xAPI rejects `charset` in the content type (found in Phase 7)
+`POST /graphql` with `Content-Type: application/json; charset=utf-8` returns `Non-supported media type`; plain `application/json` works. The tool doesn't call xAPI. Only the end-to-end tests do, and they send the plain type.
+
 ## Changes to the plan
 1. Write path = bulk JSON Patch with the ops above. **Always add `replace /variations null`** (F8). Never call `/{id}/{language}` (F1).
 2. Read path = `listentries` → `plenty`. SKUs via `products-by-codes`, with client-side diff for unknown codes.

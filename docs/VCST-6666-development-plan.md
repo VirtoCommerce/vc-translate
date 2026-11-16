@@ -129,7 +129,7 @@ Estimates are for one developer, in days.
 - Import the same file again → everything Unchanged (AC8).
 - Edit a source text after export → Stale (AC7).
 - Generate 10k products and time the export (AC10).
-- Storefront check: xAPI `product(cultureName: "de-DE")` shows the new name and description after indexing (AC11). Requires `VirtoCommerce.Search.EventBasedIndexation.Enable = true`, which goes in the README as a prerequisite.
+- Storefront check: xAPI `product(cultureName: "de-DE")` shows the new name and description after indexing (AC11). Requires `Catalog.Search.EventBasedIndexation.Enable = true` (the default), which goes in the README as a prerequisite.
 
 **Total ≈ 21 developer-days (about 4 weeks).** The design artifact estimated 1–3 weeks for this option.
 If the 3-week budget is fixed, here is an MVP cut (≈ 15 d) to propose:
@@ -223,3 +223,38 @@ Details: [spikes/FINDINGS.md](../spikes/FINDINGS.md). Environment: `env/setup-lo
 | Permission probe | Admins return an empty `permissions` list with `isAdministrator=true`. Anonymous `currentuser` also returns 200 |
 
 Phase 0 took about 0.5 day of the 1 day estimated with Claude Code. The F8 workaround means no plan change for Phases 1–4.
+
+---
+
+## 10. Phase 7 results (2026-11-16)
+
+End-to-end tests: `tests/VirtoCommerce.CatalogTranslation.E2E.Tests` (see the README, "End-to-end tests"). They run the CLI in-process against the local platform (3.1096.0 on PostgreSQL, Lucene search) and the seeded catalog `vcst6666-test`.
+
+| AC | Result | How it was checked |
+| --- | --- | --- |
+| 5 · dry run | **Pass** | The results workbook shows Applied; product `modifiedDate` and values are unchanged |
+| 6 · merge, `[DELETE]` | **Pass** | Name, property value and a variation's own name are written; the variation stays linked (F8). `[DELETE]` removes only de-DE; en-US stays (F1) |
+| 7 · stale | **Pass** | After the en-US source is edited through the API, the row is Stale (exit 2). `--accept-stale` → Applied, with a note |
+| 8 · second run changes nothing | **Pass** after two fixes (below) | Same file again → `Saved 0 product(s)`, `modifiedDate` unchanged. Also checked for list properties, 3 rounds |
+| 9 · read-only key | **Pass** | A user with only `catalog:access` and `catalog:read`: export works, import stops with "lacks catalog:update; nothing was written", the dry run works |
+| 10 · 10k products | **Pass** | Export of 10,000 products × 3 target languages (60,000 rows) takes **21 s**; the target is 10 min |
+| 11 · storefront | **Pass** | xAPI `product(cultureName: "de-DE")` returns the imported name and description on the first poll after import (event-based indexing). en-US is unchanged |
+
+The full 10k run (dev laptop, platform and PostgreSQL on the same machine):
+
+| Step | Time |
+| --- | --- |
+| generate catalog (test only) | 62 s |
+| export | 21 s |
+| import `--dry-run` | 24 s |
+| import (10,000 products saved) | 365 s |
+| re-import (all Unchanged, 0 saved) | 113 s |
+
+### Bugs found and fixed in Phase 7
+1. **`[DELETE]` on several values of one list property removed only the first.** For example, `Features[1]` and `Features[2]` in one file. Positions were recomputed after each delete, so `[2]` pointed past the end, yet the results said Deleted. Fixed in `ProductPatchBuilder`; there is a unit test.
+2. **List values created in one save came back in random order (F10),** so a re-import "fixed" them again. In the 10k run, 4,903 products were saved a second time. New values now get client-made ids that sort in file order. Before the fix, 4 of 10 live rounds were swapped; after it, 0 of 10, and 0 of 10,000 products in the 10k re-import.
+
+### Not done
+- **Demo scenario** (B2B Demo Catalog `06f59`, expected 23 Applied, 3 Unchanged, 1 Deleted): the local platform has no B2B demo catalog, and the attached demo workbook isn't available here. It needs a platform with the demo data.
+- **CI on Windows, macOS and Linux, and the Docker image build:** the branch isn't pushed yet.
+- **Environment note:** under bursts of saves, the local platform sometimes timed out connecting to PostgreSQL on Windows and recovered within a minute. The perf generator now saves 2 batches at a time.
