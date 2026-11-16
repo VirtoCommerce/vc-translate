@@ -31,3 +31,24 @@ jobs:
         with:
           name: nupkg
           path: artifacts/*.nupkg
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t vc-translate:ci .
+      - name: Smoke test the image
+        run: |
+          docker run --rm vc-translate:ci --version
+          docker run --rm vc-translate:ci --help | grep -q "import <file>"
+          # no URL and no key: a clear error and exit code 1, not a crash
+          set +e
+          out=$(docker run --rm vc-translate:ci catalogs 2>&1); code=$?
+          set -e
+          echo "$out"
+          test "$code" -eq 1
+          echo "$out" | grep -q "No platform URL"
+          # the non-root user can write workbooks into a mounted folder
+          mkdir -p work && chmod 777 work
+          docker run --rm -v "$PWD/work:/work" --entrypoint sh vc-translate:ci -c 'touch /work/ok && id -u'
+          test -f work/ok

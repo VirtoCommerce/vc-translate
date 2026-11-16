@@ -156,7 +156,8 @@ public class ExportWriterTests
 
         Assert.Contains("[DELETE]", text, StringComparison.Ordinal);
         Assert.Contains("de-DE, fr-FR", text, StringComparison.Ordinal);
-        Assert.Contains("32,767", text, StringComparison.Ordinal);
+        Assert.Contains("Stale", text, StringComparison.Ordinal);
+        Assert.Contains("--dry-run", text, StringComparison.Ordinal);
     }
 
     [Fact]

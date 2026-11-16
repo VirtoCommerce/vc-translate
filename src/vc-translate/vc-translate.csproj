@@ -5,7 +5,16 @@
     <PackAsTool>true</PackAsTool>
     <ToolCommandName>vc-translate</ToolCommandName>
     <PackageId>VirtoCommerce.Translate</PackageId>
+    <IsPackable>true</IsPackable>
+    <Title>vc-translate</Title>
+    <Description>Export Virto Commerce catalog product names, descriptions and multilanguage properties to Excel for translators, and import the translations back with safe merge rules (dry run, stale detection, resume).</Description>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <!-- run the net8.0 build on a machine that only has a newer runtime -->
+    <RollForward>Major</RollForward>
   </PropertyGroup>
+  <ItemGroup>
+    <None Include="..\..\README.md" Pack="true" PackagePath="\" Visible="false" />
+  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\VirtoCommerce.CatalogTranslation.Client\VirtoCommerce.CatalogTranslation.Client.csproj" />
     <ProjectReference Include="..\VirtoCommerce.CatalogTranslation.Files\VirtoCommerce.CatalogTranslation.Files.csproj" />
