@@ -178,4 +178,29 @@ public class RetryHandlerTests
         Assert.False(RetryHandler.IsRetryable(HttpStatusCode.OK, idempotent: true));
         Assert.Throws<ArgumentNullException>(() => RetryHandler.MarkIdempotent(null!));
     }
+
+    [Fact]
+    public async Task Log_gets_a_line_per_request_and_retry_without_the_key()
+    {
+        List<string> lines = [];
+        int n = 0;
+        using VcApiClient client = new(new VcConnection(new Uri("https://admin.example.com"), "secret-key-42"), new StubHandler(_ => ++n == 1 ? StubHandler.Status(HttpStatusCode.ServiceUnavailable) : StubHandler.Json("{}")), new VcApiClientOptions
+        {
+            Log = l =>
+            {
+                lock (lines)
+                {
+                    lines.Add(l);
+                }
+            },
+            Retry = new RetryOptions { Delay = static (_, _) => Task.CompletedTask },
+        });
+
+        await client.GetAsync<object>("api/catalog/catalogs/search?x=1");
+
+        Assert.Equal(2, lines.Count);
+        Assert.StartsWith("retry 1/3: GET /api/catalog/catalogs/search?x=1 got 503; waiting ", lines[0], StringComparison.Ordinal);
+        Assert.Matches(@"^GET api/catalog/catalogs/search\?x=1 -> 200 \(\d+ ms\)$", lines[1]);
+        Assert.DoesNotContain(lines, l => l.Contains("secret-key-42", StringComparison.Ordinal));
+    }
 }

@@ -4,7 +4,7 @@ Command-line tool that exports Virto Commerce catalog product texts (names, desc
 
 Story: [VCST-6666](https://virtocommerce.atlassian.net/browse/VCST-6666). Plan: [docs/VCST-6666-development-plan.md](docs/VCST-6666-development-plan.md).
 
-> Status: Phase 4 done. All commands work: `login`, `logout`, `catalogs`, `categories`, `export`, `import`. Next: robustness and UX (Phase 5).
+> Status: Phase 5 done. All commands work: `login`, `logout`, `catalogs`, `categories`, `export`, `import`, with resume, progress and `--verbose` logs. Next: packaging and docs (Phase 6).
 
 ## Usage
 
@@ -34,6 +34,7 @@ vc-translate logout
 | `--split-by-language` | One workbook per language |
 | `--format xlsx\|csv` | Default `xlsx`. CSV is UTF-8 with BOM, comma-separated |
 | `-o, --output <file or folder>` | Default `<catalog>_<yyyyMMdd-HHmm>.xlsx` in the current folder; `--force` overwrites |
+| `--verbose` | Also write `<output>.log` with every request and the selection |
 
 The workbook has three sheets: **Translations** (translators fill only the white `Translation: <lang>` columns), **Instructions** and **Export Info**.
 ### Import
@@ -41,7 +42,11 @@ The workbook has three sheets: **Translations** (translators fill only the white
 `import <file>` reads the workbook (or a CSV with `--catalog`), checks the catalog against the file's Export Info, and stops before writing anything if the key lacks `catalog:update` (a `--dry-run` only needs `catalog:read`).
 Products are processed in batches of 20 (`--batch-size`): each batch is read fresh, merged with rules BR-1…BR-9 (empty cell keeps, `[DELETE]` removes, a source changed since export is `Stale` unless `--accept-stale`), and saved with one JSON Patch per product.
 Every patch pins what it read with JSON Patch `test` operations, so a product edited in the back office during the import is reported as an error instead of being overwritten. Products with nothing to change are not saved, so importing the same file twice changes nothing.
-`<file>.results.xlsx` lists every row with `Action: <lang>` (Applied, Unchanged, Deleted, Stale, Error, Skipped) and `Message: <lang>`, plus a Summary sheet. Exit code 0: all rows applied, unchanged or skipped; 2: some rows rejected; 1: fatal error, nothing written.
+`<file>.results.xlsx` lists every row with `Action: <lang>` (Applied, Unchanged, Deleted, Stale, Error, Skipped) and `Message: <lang>`, plus a Summary sheet. Exit code 0: all rows applied, unchanged or skipped; 2: some rows rejected; 1: fatal error.
+
+**Interrupted imports.** After each saved batch the import records the finished products in `<file>.checkpoint.json` (tied to the file by SHA-256). If the run stops (network failure, Ctrl+C, a crash), run the same command with `--resume`: finished products are neither read nor saved again, and the results workbook still covers the whole file. Without `--resume` the import refuses to start while a checkpoint exists; delete it to start over (rows already saved then come out `Unchanged`). An edited file can't resume. The checkpoint is deleted when the import finishes; dry runs never write one.
+
+**Progress and logs.** Long runs show progress with the time left on stderr (redrawn in place on a terminal, a line every 10 % when redirected, for 100 products or more). `--verbose` writes a log with every request and retry, every batch and every row decision, including each `--accept-stale` override: `<file>.log` for import, `<output>.log` for export. The log is appended to, flushed per line, and never contains the API key.
 
 Only multilanguage, non-dictionary properties are exported; a multivalue property gets one row per value (`property:Features[2]`), pairing languages by the order the platform returns the values.
 
@@ -50,7 +55,7 @@ Only multilanguage, non-dictionary properties are exported; a multivalue propert
 - **CI:** set `VC_URL` and `VC_API_KEY` instead of logging in, or pipe the key: `echo "$KEY" | vc-translate login --url ... --api-key-stdin`.
 - **Precedence:** URL from `--url`, then `VC_URL`, then the saved URL. Key from `VC_API_KEY`, then the credential store.
 - **Linux without a desktop keyring:** set `GCM_CREDENTIAL_STORE` (for example `gpg` or `cache`, see Git Credential Manager's docs) or use the environment variables.
-- **Exit codes:** 0 success, 1 fatal error (message on stderr).
+- **Exit codes:** 0 success, 1 fatal error (message on stderr); `import` also returns 2 when some rows were rejected.
 
 ## Layout
 

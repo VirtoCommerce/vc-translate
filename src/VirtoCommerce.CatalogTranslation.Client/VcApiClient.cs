@@ -45,6 +45,9 @@ public sealed class VcApiClientOptions
     public RetryOptions Retry { get; init; } = RetryOptions.Default;
 
     public string UserAgent { get; init; } = "vc-translate";
+
+    /// <summary>Receives one line per request and per retry (<c>--verbose</c>). Never sees the API key.</summary>
+    public Action<string>? Log { get; init; }
 }
 
 /// <summary>
@@ -63,6 +66,7 @@ public sealed class VcApiClient : IDisposable
 
     private readonly HttpClient _http;
     private readonly SemaphoreSlim _gate;
+    private readonly Action<string>? _log;
 
     public VcApiClient(VcConnection connection, HttpMessageHandler? innerHandler = null, VcApiClientOptions? options = null)
     {
@@ -74,9 +78,10 @@ public sealed class VcApiClient : IDisposable
         }
 
         Connection = connection;
+        _log = options.Log;
         _gate = new SemaphoreSlim(options.MaxConcurrency, options.MaxConcurrency);
 #pragma warning disable CA2000 // owned and disposed by HttpClient
-        RetryHandler retry = new(options.Retry) { InnerHandler = innerHandler ?? new SocketsHttpHandler() };
+        RetryHandler retry = new(options.Retry) { InnerHandler = innerHandler ?? new SocketsHttpHandler(), Log = options.Log };
 #pragma warning restore CA2000
         _http = new HttpClient(retry, disposeHandler: true)
         {
@@ -142,12 +147,15 @@ public sealed class VcApiClient : IDisposable
         try
         {
             HttpResponseMessage response;
+            long started = System.Diagnostics.Stopwatch.GetTimestamp();
             try
             {
                 response = await _http.SendAsync(request, cancellationToken).ConfigureAwait(false);
+                _log?.Invoke($"{method} {path} -> {(int)response.StatusCode} ({System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds:0} ms)");
             }
             catch (HttpRequestException ex)
             {
+                _log?.Invoke($"{method} {path} -> failed: {Connection.Redact(ex.Message)}");
                 throw new VcApiException($"{method} {path}: can't reach {Connection.BaseUrl} ({Connection.Redact(ex.Message)})", ex);
             }
             catch (TaskCanceledException ex) when (!cancellationToken.IsCancellationRequested)

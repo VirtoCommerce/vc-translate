@@ -39,6 +39,9 @@ public sealed class ProductReader(VcApiClient client, int pageSize = 200, int ch
 
     private readonly VcApiClient _client = client ?? throw new ArgumentNullException(nameof(client));
 
+    /// <summary>Called as product content arrives during <see cref="SelectAsync"/>: (loaded so far, total). May run on several threads.</summary>
+    public Action<int, int>? Progress { get; init; }
+
     public async Task<SelectionResult> SelectAsync(ProductSelection selection, CatalogLanguages languages, CategoryTree tree, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(selection);
@@ -58,7 +61,7 @@ public sealed class ProductReader(VcApiClient client, int pageSize = 200, int ch
             ids.AddRange(await LookupSkusAsync(selection, warnings, cancellationToken).ConfigureAwait(false));
         }
 
-        IReadOnlyList<ProductDto> loaded = await LoadAsync(ids.Distinct(StringComparer.OrdinalIgnoreCase).ToList(), cancellationToken).ConfigureAwait(false);
+        IReadOnlyList<ProductDto> loaded = await LoadAsync(ids.Distinct(StringComparer.OrdinalIgnoreCase).ToList(), cancellationToken, progress: Progress).ConfigureAwait(false);
 
         HashSet<string> excluded = new(StringComparer.OrdinalIgnoreCase);
         foreach (string id in selection.ExcludeCategoryIds)
@@ -168,7 +171,7 @@ public sealed class ProductReader(VcApiClient client, int pageSize = 200, int ch
         return ids;
     }
 
-    private async Task<IReadOnlyList<ProductDto>> LoadAsync(IReadOnlyList<string> ids, CancellationToken cancellationToken, string responseGroup = ResponseGroup)
+    private async Task<IReadOnlyList<ProductDto>> LoadAsync(IReadOnlyList<string> ids, CancellationToken cancellationToken, string responseGroup = ResponseGroup, Action<int, int>? progress = null)
     {
         if (ids.Count == 0)
         {
@@ -176,7 +179,13 @@ public sealed class ProductReader(VcApiClient client, int pageSize = 200, int ch
         }
 
         string path = "api/catalog/products/plenty?respGroup=" + Uri.EscapeDataString(responseGroup).Replace("%2C", ",", StringComparison.Ordinal);
-        ProductDto[]?[] chunks = await Task.WhenAll(ids.Chunk(chunkSize).Select(chunk => _client.QueryAsync<ProductDto[]>(path, chunk, cancellationToken))).ConfigureAwait(false);
+        int done = 0;
+        ProductDto[]?[] chunks = await Task.WhenAll(ids.Chunk(chunkSize).Select(async chunk =>
+        {
+            ProductDto[]? result = await _client.QueryAsync<ProductDto[]>(path, chunk, cancellationToken).ConfigureAwait(false);
+            progress?.Invoke(Interlocked.Add(ref done, chunk.Length), ids.Count);
+            return result;
+        })).ConfigureAwait(false);
 
         // keep the requested order; the API may return fewer (deleted meanwhile)
         Dictionary<string, ProductDto> byId = new(StringComparer.OrdinalIgnoreCase);

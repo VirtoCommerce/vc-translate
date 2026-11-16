@@ -51,7 +51,7 @@ public static class Commands
             VcConnection connection = new(target, key);
             WarnIfInsecure(env, connection);
             UserAccess access;
-            using (VcApiClient client = env.CreateClient(connection))
+            using (VcApiClient client = env.CreateClient(connection, VcApiClientOptions.Default))
             {
                 access = await PermissionProbe.GetAccessAsync(client, ct).ConfigureAwait(false);
             }
@@ -148,11 +148,11 @@ public static class Commands
         return cmd;
     }
 
-    internal static VcApiClient Connect(CliEnvironment env, string? url)
+    internal static VcApiClient Connect(CliEnvironment env, string? url, Action<string>? log = null)
     {
         VcConnection connection = ConnectionResolver.Resolve(url, env);
         WarnIfInsecure(env, connection);
-        return env.CreateClient(connection);
+        return env.CreateClient(connection, new VcApiClientOptions { Log = log });
     }
 
     private static void WarnIfInsecure(CliEnvironment env, VcConnection connection)

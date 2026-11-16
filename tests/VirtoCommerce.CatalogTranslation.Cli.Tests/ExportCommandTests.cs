@@ -299,4 +299,19 @@ public sealed class ExportCommandTests : IDisposable
         Assert.Equal(Path.Combine(_dir, "f.XLSX"), ExportCommand.OutputPath(env, "f.XLSX", info, [], now, ".xlsx"));
         Assert.Equal(Path.Combine(_dir, "a", "b_de-DE.xlsx"), ExportCommand.InsertSuffix(Path.Combine(_dir, "a", "b.xlsx"), "_de-DE"));
     }
+
+    [Fact]
+    public async Task Verbose_writes_a_log_next_to_the_output()
+    {
+        Harness h = Create();
+
+        Assert.Equal(0, await h.Run("export", "--catalog", "vcst6666-test", "--verbose", "-o", "out.xlsx"));
+
+        string log = await File.ReadAllTextAsync(Path.Combine(_dir, "out.log"));
+        Assert.Contains("Z vc-translate 9.9.9-test export --catalog vcst6666-test" + Environment.NewLine, log, StringComparison.Ordinal);
+        Assert.Contains("POST api/catalog/products/plenty?respGroup=ItemInfo,ItemProperties,ItemEditorialReviews -> 200", log, StringComparison.Ordinal);
+        Assert.Contains("selected 3 products", log, StringComparison.Ordinal);
+        Assert.Contains("wrote ", log, StringComparison.Ordinal);
+        Assert.Contains("Log: " + Path.Combine(_dir, "out.log"), h.Out.ToString(), StringComparison.Ordinal);
+    }
 }

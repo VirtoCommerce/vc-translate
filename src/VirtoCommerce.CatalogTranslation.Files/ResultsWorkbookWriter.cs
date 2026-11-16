@@ -25,6 +25,9 @@ public sealed class ImportRunInfo
 
     public int ProductsFailed { get; init; }
 
+    /// <summary>Products finished by an earlier, interrupted run and taken from its checkpoint (<c>--resume</c>).</summary>
+    public int ResumedProducts { get; init; }
+
     public IReadOnlyList<string> Warnings { get; init; } = [];
 }
 
@@ -149,6 +152,11 @@ public static class ResultsWorkbookWriter
         {
             Line("Products Saved", run.ProductsSaved.ToString(CultureInfo.InvariantCulture));
             Line("Products Failed", run.ProductsFailed.ToString(CultureInfo.InvariantCulture));
+        }
+
+        if (run.ResumedProducts > 0)
+        {
+            Line("Resumed", $"{run.ResumedProducts.ToString(CultureInfo.InvariantCulture)} product(s) finished by the interrupted run, taken from its checkpoint");
         }
 
         foreach (string warning in run.Warnings)

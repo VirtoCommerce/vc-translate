@@ -34,10 +34,11 @@ public static partial class ExportCommand
         format.AcceptOnlyFromAmong("xlsx", "csv");
         Option<string> output = new("--output", "-o") { Description = "Output file or folder. Default: <catalog>_<yyyyMMdd-HHmm>.<format> in the current folder." };
         Option<bool> force = new("--force") { Description = "Overwrite existing output files." };
+        Option<bool> verbose = new("--verbose") { Description = "Write a detailed log (requests, retries, selection) next to the output, as <output>.log." };
 
         Command cmd = new("export", "Export product names, descriptions and multilanguage properties to a workbook for translators.")
         {
-            catalog, category, subcategories, variations, sku, skuFile, exclude, languages, fields, status, split, format, output, force, url,
+            catalog, category, subcategories, variations, sku, skuFile, exclude, languages, fields, status, split, format, output, force, verbose, url,
         };
 
         cmd.SetAction((p, ct) => Commands.Guard(env, async () =>
@@ -59,8 +60,11 @@ public static partial class ExportCommand
             FieldGroups groups = FieldGroupsParser.Parse(p.GetValue(fields));
             bool csv = p.GetValue(format) == "csv";
 
-            using VcApiClient client = Commands.Connect(env, p.GetValue(url));
+            using RunLog log = RunLog.Create(p.GetValue(verbose), env.Now);
+            log.Write($"vc-translate {env.ToolVersion} export {DescribeSelection(p.Tokens.Select(t => t.Value))}");
+            using VcApiClient client = Commands.Connect(env, p.GetValue(url), log.Sink);
             UserAccess access = await PermissionProbe.GetAccessAsync(client, ct).ConfigureAwait(false);
+            log.Write($"user {access.Describe()} at {client.Connection.BaseUrl}");
             if (!access.CanRead)
             {
                 throw new CliException($"{access.UserName} lacks the {UserAccess.CatalogRead} permission needed for export.");
@@ -81,9 +85,29 @@ public static partial class ExportCommand
                 Skus = skus,
                 ExcludeCategoryIds = excluded.Select(e => tree.Resolve(e).Id).ToList(),
             };
-            SelectionResult selected = await new ProductReader(client).SelectAsync(selection, info.Languages, tree, ct).ConfigureAwait(false);
+            ProgressReporter? progress = null;
+            ProductReader reader = new(client)
+            {
+                Progress = (done, total) =>
+                {
+                    ProgressReporter reporter = LazyInitializer.EnsureInitialized(ref progress, () => new ProgressReporter(env.Error, env.ErrorIsTerminal, "Reading", "products", total, env.Now));
+                    reporter.Report(done);
+                },
+            };
+            SelectionResult selected;
+            try
+            {
+                selected = await reader.SelectAsync(selection, info.Languages, tree, ct).ConfigureAwait(false);
+            }
+            finally
+            {
+                progress?.Complete();
+            }
+
+            log.Write($"selected {selected.Products.Count} products, {selected.ExcludedCount} excluded");
             foreach (string warning in selected.Warnings)
             {
+                log.Write("warning: " + warning);
                 await env.Error.WriteLineAsync("warning: " + warning).ConfigureAwait(false);
             }
 
@@ -105,6 +129,8 @@ public static partial class ExportCommand
             {
                 throw new CliException($"{existing.Path} already exists. Use --force to overwrite it or --output to choose another name.");
             }
+
+            log.Open(Path.ChangeExtension(basePath, ".log"));
 
             foreach ((string path, IReadOnlyList<string> langs) in files)
             {
@@ -141,7 +167,13 @@ public static partial class ExportCommand
 
                 Directory.CreateDirectory(Path.GetDirectoryName(path)!);
                 await File.WriteAllBytesAsync(path, buffer.ToArray(), ct).ConfigureAwait(false);
+                log.Write($"wrote {rows.Count} rows ({string.Join(", ", langs)}) to {path}");
                 await env.Out.WriteLineAsync($"Wrote {Plural(rows.Count, "row")} ({string.Join(", ", langs)}) to {path}").ConfigureAwait(false);
+            }
+
+            if (log.FilePath is { } logPath)
+            {
+                await env.Out.WriteLineAsync($"Log: {logPath}").ConfigureAwait(false);
             }
 
             await env.Out.WriteLineAsync($"Done in {watch.Elapsed.TotalSeconds:0.0} s.").ConfigureAwait(false);
@@ -200,7 +232,7 @@ public static partial class ExportCommand
     internal static string DescribeSelection(IEnumerable<string> tokens)
     {
         HashSet<string> skipWithValue = ["--url", "--output", "-o"];
-        HashSet<string> skipFlag = ["--force"];
+        HashSet<string> skipFlag = ["--force", "--verbose"];
         List<string> kept = [];
         bool skipNext = false;
         foreach (string t in tokens.SkipWhile(t => t == "export"))

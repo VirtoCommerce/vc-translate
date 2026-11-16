@@ -31,6 +31,9 @@ public sealed class RetryHandler(RetryOptions? options = null) : DelegatingHandl
 
     private readonly RetryOptions _options = options ?? RetryOptions.Default;
 
+    /// <summary>Receives a line for each retry (<c>--verbose</c>).</summary>
+    public Action<string>? Log { get; init; }
+
     public static void MarkIdempotent(HttpRequestMessage request)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -48,9 +51,11 @@ public sealed class RetryHandler(RetryOptions? options = null) : DelegatingHandl
             {
                 response = await base.SendAsync(request, cancellationToken).ConfigureAwait(false);
             }
-            catch (HttpRequestException) when (idempotent && !last)
+            catch (HttpRequestException ex) when (idempotent && !last)
             {
-                await _options.Delay(BackOff(attempt), cancellationToken).ConfigureAwait(false);
+                TimeSpan backOff = BackOff(attempt);
+                Log?.Invoke($"retry {attempt}/{_options.MaxAttempts - 1}: {request.Method} {request.RequestUri?.PathAndQuery} failed ({ex.Message}); waiting {backOff.TotalSeconds:0.0} s");
+                await _options.Delay(backOff, cancellationToken).ConfigureAwait(false);
                 continue;
             }
 
@@ -59,9 +64,10 @@ public sealed class RetryHandler(RetryOptions? options = null) : DelegatingHandl
                 return response;
             }
 
-            TimeSpan wait = RetryAfter(response) ?? BackOff(attempt);
+            TimeSpan wait = Min(RetryAfter(response) ?? BackOff(attempt), _options.MaxDelay);
+            Log?.Invoke($"retry {attempt}/{_options.MaxAttempts - 1}: {request.Method} {request.RequestUri?.PathAndQuery} got {(int)response.StatusCode}; waiting {wait.TotalSeconds:0.0} s");
             response.Dispose();
-            await _options.Delay(Min(wait, _options.MaxDelay), cancellationToken).ConfigureAwait(false);
+            await _options.Delay(wait, cancellationToken).ConfigureAwait(false);
         }
     }
 

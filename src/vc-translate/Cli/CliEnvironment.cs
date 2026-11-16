@@ -38,7 +38,11 @@ public sealed class CliEnvironment
     /// <summary>Reads a secret: hidden console input, or one line from redirected stdin.</summary>
     public required Func<string, string?> ReadSecret { get; init; }
 
-    public Func<VcConnection, VcApiClient> CreateClient { get; init; } = static c => new VcApiClient(c);
+    /// <summary>Creates the API client; the options carry the <c>--verbose</c> log sink.</summary>
+    public Func<VcConnection, VcApiClientOptions, VcApiClient> CreateClient { get; init; } = static (c, o) => new VcApiClient(c, options: o);
+
+    /// <summary>True when <see cref="Error"/> is a terminal, so progress can be redrawn in place.</summary>
+    public bool ErrorIsTerminal { get; init; }
 
     public Func<DateTimeOffset> Now { get; init; } = static () => DateTimeOffset.UtcNow;
 
@@ -57,6 +61,7 @@ public sealed class CliEnvironment
         Secrets = new OsSecretStore(),
         Settings = new FileSettingsStore(FileSettingsStore.DefaultPath(Environment.GetEnvironmentVariable)),
         ReadSecret = ReadConsoleSecret,
+        ErrorIsTerminal = !Console.IsErrorRedirected,
     };
 
     private static string? ReadConsoleSecret(string prompt)

@@ -59,10 +59,10 @@ internal sealed class Harness
             WorkingDirectory = WorkingDirectory,
             Now = () => Now,
             ToolVersion = "9.9.9-test",
-            CreateClient = c =>
+            CreateClient = (c, o) =>
             {
                 Connections.Add(c);
-                return new VcApiClient(c, new StubHandler(Platform), new VcApiClientOptions { Retry = new RetryOptions { Delay = static (_, _) => Task.CompletedTask } });
+                return new VcApiClient(c, new StubHandler(Platform), new VcApiClientOptions { Log = o.Log, Retry = new RetryOptions { Delay = static (_, _) => Task.CompletedTask } });
             },
         };
         return Commands.RunAsync(args, env);
