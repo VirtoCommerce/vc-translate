@@ -111,10 +111,13 @@ internal static class ProductMapper
                 continue;
             }
 
+            // a product that owns the source owns its translations too: inherited values aren't written by import, so
+            // counting them would shift [n] against ProductPatchBuilder (empty values are skipped by both)
+            bool ownSource = source.Any(v => !v.IsInherited);
             Dictionary<string, List<PropertyValueDto>> byLanguage = new(StringComparer.OrdinalIgnoreCase);
             if (reason is null)
             {
-                foreach (PropertyValueDto v in values.Where(v => !IsDefault(v.LanguageCode, languages)))
+                foreach (PropertyValueDto v in values.Where(v => !IsDefault(v.LanguageCode, languages) && !(ownSource && v.IsInherited)))
                 {
                     string lang = v.LanguageCode!.Trim();
                     if (!byLanguage.TryGetValue(lang, out List<PropertyValueDto>? list))

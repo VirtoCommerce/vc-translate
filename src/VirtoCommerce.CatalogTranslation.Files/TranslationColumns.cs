@@ -19,16 +19,26 @@ public static class TranslationColumns
     public const string TranslationPrefix = "Translation: ";
     public const string StatusPrefix = "Status: ";
 
+    /// <summary>
+    /// Refinement Q5, hidden: digest of each target value at export time. Import reports a row Stale when the value in
+    /// the catalog has changed since and the cell would change it again. Optional on import: older files lack it.
+    /// </summary>
+    public const string TargetDigestPrefix = "Target Digest: ";
+
     /// <summary>The read-only context columns A–I, in order.</summary>
     public static IReadOnlyList<string> Fixed { get; } =
         [ProductCode, ProductId, ProductName, CategoryPath, Field, FieldType, SourceLanguage, SourceValue, SourceDigest];
 
-    /// <summary>Fixed columns, then one <c>Translation:</c> column per language, then one <c>Status:</c> column per language.</summary>
+    /// <summary>Fixed columns, then per language one <c>Translation:</c>, one <c>Status:</c> and one <c>Target Digest:</c> column, grouped by kind.</summary>
     public static IReadOnlyList<string> Headers(IReadOnlyList<string> languages)
     {
         ArgumentNullException.ThrowIfNull(languages);
-        return [.. Fixed, .. languages.Select(l => TranslationPrefix + l), .. languages.Select(l => StatusPrefix + l)];
+        return [.. Fixed, .. languages.Select(l => TranslationPrefix + l), .. languages.Select(l => StatusPrefix + l), .. languages.Select(l => TargetDigestPrefix + l)];
     }
+
+    /// <summary>Columns kept out of sight in the workbooks: Source Digest and the Target Digest columns.</summary>
+    public static bool IsHidden(string header) =>
+        string.Equals(header, SourceDigest, StringComparison.OrdinalIgnoreCase) || header.StartsWith(TargetDigestPrefix, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Excel's limit for the text in one cell.</summary>
     public const int MaxCellLength = 32_767;

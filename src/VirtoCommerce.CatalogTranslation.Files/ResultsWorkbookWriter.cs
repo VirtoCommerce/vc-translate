@@ -68,8 +68,12 @@ public static class ResultsWorkbookWriter
         Dictionary<int, RowDecision> byRow = decisions.ToDictionary(d => d.Row.RowNumber);
         using XLWorkbook workbook = new();
         IXLWorksheet ws = workbook.Worksheets.Add(ResultsSheet);
-        int columns = file.Headers.Count;
-        List<string> headers = [.. file.Headers, .. file.Languages.SelectMany(l => new[] { ActionPrefix + l, MessagePrefix + l })];
+        // the file's columns as they are, except the Target Digest ones (Q5), which only serve the import
+        List<int> kept = Enumerable.Range(0, file.Headers.Count)
+            .Where(i => !file.Headers[i].StartsWith(TranslationColumns.TargetDigestPrefix, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+        int columns = kept.Count;
+        List<string> headers = [.. kept.Select(i => file.Headers[i]), .. file.Languages.SelectMany(l => new[] { ActionPrefix + l, MessagePrefix + l })];
         for (int c = 0; c < headers.Count; c++)
         {
             IXLCell cell = ws.Cell(1, c + 1);
@@ -84,7 +88,7 @@ public static class ResultsWorkbookWriter
         {
             for (int c = 0; c < columns; c++)
             {
-                if (row.Cells[c] is { Length: > 0 } value)
+                if (row.Cells[kept[c]] is { Length: > 0 } value)
                 {
                     XlsxExportWriter.SetText(ws.Cell(r, c + 1), value.Length > TranslationColumns.MaxCellLength ? value[..TranslationColumns.MaxCellLength] : value);
                 }

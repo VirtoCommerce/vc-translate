@@ -162,7 +162,7 @@ public sealed class ExportCommandTests : IDisposable
         Assert.Equal(0, await h.Run("export", "--catalog", "vcst6666-test", "--languages", "de-DE", "--status", "missing"));
 
         List<string[]> rows = Rows(Single("*.xlsx"));
-        Assert.Equal(["Translation: de-DE", "Status: de-DE"], rows[0][9..]);
+        Assert.Equal(["Translation: de-DE", "Status: de-DE", "Target Digest: de-DE"], rows[0][9..]);
         Assert.DoesNotContain(rows, r => r[4] == "property:Material" || (r[0] == "SKU-1043" && r[4] == "name"));
         Assert.All(rows.Skip(1), r => Assert.Equal("Missing", r[10]));
     }

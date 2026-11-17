@@ -460,6 +460,86 @@ public class MergeEngineTests
         Assert.Equal(["SKU-1042", "SKU-9999", "SKU-1042", "SKU-1042"], resolved);
     }
 
+    // ---- list properties: [n] is paired by position, so writes must keep each language a gap-free prefix ----
+
+    private static readonly string[] FeatureSources = ["Brushless motor", "LED work light", "Two speeds"];
+
+    /// <summary>Features with three en-US values; de-DE has the values given (null = none at that position).</summary>
+    private static ProductContent Features(params string?[] de) => new()
+    {
+        Id = "p",
+        Code = "SKU-1042",
+        Fields = [.. FeatureSources.Select((source, i) => new FieldContent
+        {
+            Key = FieldKey.Property("Features", i + 1),
+            Source = source,
+            Translations = i < de.Length && de[i] is { } t ? new Dictionary<string, string> { ["de-DE"] = t } : [],
+        })],
+    };
+
+    private static ImportRow FeatureRow(int n, string de) => new()
+    {
+        RowNumber = n + 1,
+        ProductCode = "SKU-1042",
+        Field = $"property:Features[{n}]",
+        SourceDigest = SourceDigest.Compute(FeatureSources[n - 1]),
+        Translations = new Dictionary<string, string?> { ["de-DE"] = de },
+    };
+
+    [Fact]
+    public void A_list_value_after_a_gap_is_rejected()
+    {
+        IReadOnlyList<RowDecision> gap = MergeEngine.Plan([FeatureRow(3, "Zwei Gänge")], _ => Features(), Languages);
+        IReadOnlyList<RowDecision> filled = MergeEngine.Plan([FeatureRow(1, "Bürstenlos"), FeatureRow(2, "LED-Licht"), FeatureRow(3, "Zwei Gänge")], _ => Features(), Languages);
+        IReadOnlyList<RowDecision> next = MergeEngine.Plan([FeatureRow(2, "LED-Licht")], _ => Features("Bürstenlos"), Languages);
+
+        Assert.Equal(RowAction.Error, De(gap[0]).Action);
+        Assert.Equal("de-DE has no value for Features[1], so this one can't be stored as Features[3]: list values are paired with the source by position. Translate the earlier values too.", De(gap[0]).Message);
+        Assert.All(filled, d => Assert.Equal(RowAction.Apply, De(d).Action));
+        Assert.Equal(RowAction.Apply, De(next[0]).Action);
+    }
+
+    [Fact]
+    public void Deleting_a_list_value_that_has_later_values_is_rejected()
+    {
+        ProductContent product = Features("Bürstenlos", "LED-Licht");
+
+        IReadOnlyList<RowDecision> middle = MergeEngine.Plan([FeatureRow(1, "[DELETE]")], _ => product, Languages);
+        IReadOnlyList<RowDecision> last = MergeEngine.Plan([FeatureRow(2, "[DELETE]")], _ => product, Languages);
+        IReadOnlyList<RowDecision> both = MergeEngine.Plan([FeatureRow(1, "[DELETE]"), FeatureRow(2, "[DELETE]")], _ => product, Languages);
+
+        Assert.Equal(RowAction.Error, De(middle[0]).Action);
+        Assert.StartsWith("Deleting Features[1] would move the later de-DE values up a position", De(middle[0]).Message, StringComparison.Ordinal);
+        Assert.Equal(RowAction.Delete, De(last[0]).Action);
+        Assert.All(both, d => Assert.Equal(RowAction.Delete, De(d).Action));
+    }
+
+    [Fact]
+    public void Rejecting_one_list_write_rejects_the_ones_that_depended_on_it()
+    {
+        // [2] would follow [1], but [1] is a delete that leaves [2] behind; once [1] is rejected [2] is fine again
+        IReadOnlyList<RowDecision> plan = MergeEngine.Plan([FeatureRow(1, "[DELETE]"), FeatureRow(3, "Zwei Gänge")], _ => Features("Bürstenlos", "LED-Licht"), Languages);
+
+        Assert.Equal(RowAction.Error, De(plan[0]).Action);
+        Assert.Equal(RowAction.Apply, De(plan[1]).Action);
+    }
+
+    [Fact]
+    public void Changed_target_does_not_block_a_cell_that_changes_nothing()
+    {
+        // the second import of a file: the target differs from export time only because the first import wrote it
+        ImportRow row = new()
+        {
+            ProductCode = "SKU-1042",
+            Field = "name",
+            SourceDigest = SourceDigest.Compute("Cordless drill 18V"),
+            Translations = new Dictionary<string, string?> { ["de-DE"] = "Akku-Bohrschrauber 18V" },
+            TargetDigests = new Dictionary<string, string> { ["de-DE"] = SourceDigest.Compute(null) },
+        };
+
+        Assert.Equal(RowAction.Unchanged, MergeEngine.Evaluate(row, Drill(), Languages).Languages.Single().Action);
+    }
+
     [Fact]
     public void Arguments_are_validated()
     {

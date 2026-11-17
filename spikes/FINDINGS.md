@@ -61,6 +61,11 @@ The catalog returns a product's property values sorted by `id`. New ids are time
 ### F11 · xAPI rejects `charset` in the content type (found in Phase 7)
 `POST /graphql` with `Content-Type: application/json; charset=utf-8` returns `Non-supported media type`; plain `application/json` works. The tool doesn't call xAPI. Only the end-to-end tests do, and they send the plain type.
 
+### F12 · JSON Patch `test` on whole arrays (found in the code review)
+Probed on platform 3.1096 / Catalog 3.1051:
+- `test /reviews` with the list exactly as read passes, also on a variation with inherited reviews and with the keys in another order. One fewer review fails it. The tool sends it whenever it adds a review, so a review of the same type and language added in the back office meanwhile fails the save instead of ending up twice.
+- `test /properties/{i}/values` with the list as read **fails even when nothing changed** (the values don't round-trip exactly). Per value, `test /properties/{i}/values/{j}/id` and `…/value` work. The tool pins every own value that way before replacing the list. A value appended meanwhile still can't be detected, since JSON Patch has no test for absence.
+
 ## Changes to the plan
 1. Write path = bulk JSON Patch with the ops above. **Always add `replace /variations null`** (F8). Never call `/{id}/{language}` (F1).
 2. Read path = `listentries` → `plenty`. SKUs via `products-by-codes`, with client-side diff for unknown codes.

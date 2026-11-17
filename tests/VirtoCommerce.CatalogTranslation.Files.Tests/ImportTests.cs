@@ -69,7 +69,7 @@ public sealed class ImportFileReaderTests : IDisposable
 
         Assert.False(file.IsCsv);
         Assert.Equal(Languages, file.Languages);
-        Assert.Equal(13, file.Headers.Count);
+        Assert.Equal(15, file.Headers.Count);
         Assert.Equal(3, file.Rows.Count);
         ImportRow first = file.Rows[0].Row;
         Assert.Equal((2, "SKU-1", "id-SKU-1", "name", SourceDigest.Compute("Drill")), (first.RowNumber, first.ProductCode, first.ProductId, first.Field, first.SourceDigest));
@@ -183,6 +183,63 @@ public sealed class ImportFileReaderTests : IDisposable
         Assert.Equal(2, records.Count);
         Assert.Equal(["a", "b,\"c\"\r\nd", ""], records[0]);
         Assert.Equal(["", "x"], records[1]);
+    }
+
+    [Fact]
+    public void Csv_that_is_not_utf8_is_fatal_instead_of_garbled()
+    {
+        // what Excel's plain "CSV (Comma delimited)" writes on Windows: Windows-1252, no BOM
+        string path = Path.Combine(_dir, "ansi.csv");
+        File.WriteAllBytes(path, [.. Encoding.ASCII.GetBytes("Product Code,Field,Source Digest,Translation: de-DE\r\nSKU-1,name,abc,B"), 0xFC, .. Encoding.ASCII.GetBytes("rste\r\n")]);
+
+        ImportFileException ex = Assert.Throws<ImportFileException>(() => ImportFileReader.Read(path));
+
+        Assert.Contains("isn't UTF-8 text", ex.Message, StringComparison.Ordinal);
+        Assert.Contains("CSV UTF-8 (Comma delimited)", ex.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Csv_saved_with_semicolons_is_read()
+    {
+        // Excel with a German regional format separates with ';', and a comma inside a text then needs no quotes
+        ImportRow row = ImportFileReader.Read(Csv("Product Code;Field;Source Digest;Translation: de-DE\r\nSKU-1;name;abc;Bohrer, blau\r\n")).Rows.Single().Row;
+
+        Assert.Equal(("SKU-1", "name", "Bohrer, blau"), (row.ProductCode, row.Field, row.Translations["de-DE"]));
+    }
+
+    [Fact]
+    public void Target_digests_travel_through_the_file()
+    {
+        ExportRow exported = ExportRowBuilder.Build(
+            [new ExportProduct(new ProductContent { Id = "p", Code = "SKU-1", Fields = [new FieldContent { Key = FieldKey.Name, Source = "Drill", Translations = new Dictionary<string, string> { ["de-DE"] = "Bohrer" } }] }, "Drill", null)],
+            new CatalogLanguages("en-US", Languages),
+            new ExportOptions { Languages = Languages }).Single();
+        string xlsx = Path.Combine(_dir, "digests.xlsx");
+        using (FileStream stream = File.Create(xlsx))
+        {
+            XlsxExportWriter.Write(stream, [exported], Languages, new ExportInfo
+            {
+                PlatformUrl = new Uri("https://admin.example.com/"), CatalogId = "cat", CatalogName = "Catalog", SourceLanguage = "en-US", TargetLanguages = Languages,
+                Selection = "--catalog cat", ExportedAt = DateTimeOffset.UnixEpoch, ExportedBy = "admin", ToolVersion = "t",
+            });
+        }
+
+        string csv = Path.Combine(_dir, "digests.csv");
+        using (FileStream stream = File.Create(csv))
+        {
+            CsvExportWriter.Write(stream, [exported], Languages);
+        }
+
+        foreach (string path in new[] { xlsx, csv })
+        {
+            ImportRow row = ImportFileReader.Read(path).Rows.Single().Row;
+            Assert.Equal(SourceDigest.Compute("Bohrer"), row.TargetDigests["de-DE"]);
+            Assert.Equal(SourceDigest.Compute(null), row.TargetDigests["fr-FR"]);
+        }
+
+        using XLWorkbook wb = new(xlsx);
+        IXLWorksheet ws = wb.Worksheet("Translations");
+        Assert.True(ws.Column(9).IsHidden && ws.Column(14).IsHidden && ws.Column(15).IsHidden);
     }
 
     [Fact]

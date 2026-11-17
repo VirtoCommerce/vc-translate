@@ -133,6 +133,7 @@ Causes of Error:
 - a language that isn't in the catalog;
 - description HTML outside the allow-list;
 - a missing Source Digest;
+- a list value that would leave a gap or move later values (see [What is exported](#what-is-exported));
 - a failed save, for example when the product changed during the import.
 
 Exit codes: `0` everything applied, unchanged or skipped; `2` some rows are Error or Stale; `1` the command failed (message on stderr).
@@ -213,7 +214,8 @@ Every command that talks to the platform takes `--url`.
 - **Properties:** only multilanguage, non-dictionary properties.
   - A multivalue property gets one row per value (`property:Features[2]`).
   - `[n]` is the n-th value of each language, in the order the platform returns them (sorted by value id). New values are created with ids that keep the order of the file, so `[2]` stays `[2]` on the next export (see F10 in [spikes/FINDINGS.md](spikes/FINDINGS.md)).
-  - Keep the same number of values in every language.
+  - Each language's values must stay in step with the source: import rejects filling `[3]` while `[2]` has no value in that language, and deleting `[1]` while `[2]` stays (the later values would move up and pair with other source texts). Translate every value, and delete from the last one.
+- **Hidden columns:** Source Digest, and a Target Digest per language. Import uses them to report a row Stale when the English text, or the translation in the catalog, changed after the export. Files exported before the Target Digest columns existed still import; only the second check is skipped.
 - **Variations:** values a variation inherits from its main product aren't exported; they are translated on the main product.
 - **Cell size:** an Excel cell holds at most 32,767 characters. Export stops with a message if a text is longer; use `--format csv` for such catalogs.
 
@@ -239,6 +241,8 @@ Details: [spikes/FINDINGS.md](spikes/FINDINGS.md).
 | `... is left from an interrupted import` | Add `--resume`, or delete the checkpoint to start over |
 | Many Stale rows | The catalog changed after the export. Re-export and copy the translations over, or review and use `--accept-stale` |
 | Error "the product changed in the catalog while importing" | Someone edited the product during the import. Run the import again; finished rows come out Unchanged |
+| Error "Probably saved" / "Maybe not saved" | The platform didn't answer a save in time, so the outcome is unknown. Run the import again: saved rows come out Unchanged |
+| `... isn't UTF-8 text` | The CSV was saved by Excel as plain "CSV (Comma delimited)". Save it as "CSV UTF-8 (Comma delimited)". Semicolon-separated files are fine |
 
 For anything else, run again with `--verbose` and look at the log.
 

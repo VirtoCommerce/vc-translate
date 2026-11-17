@@ -76,6 +76,7 @@ public static class XlsxExportWriter
             {
                 Set(ws, r, firstTranslation + i, Value(row, languages[i]), row);
                 Set(ws, r, lastTranslation + 1 + i, row.Status(languages[i]).ToString(), row);
+                Set(ws, r, lastTranslation + languages.Count + 1 + i, row.TargetDigest(languages[i]), row);
             }
 
             r++;
@@ -98,7 +99,14 @@ public static class XlsxExportWriter
             ws.Column(c).Style.Alignment.WrapText = true;
         }
 
-        ws.Column(9).Hide();
+        for (int c = 1; c <= headers.Count; c++)
+        {
+            if (TranslationColumns.IsHidden(headers[c - 1]))
+            {
+                ws.Column(c).Hide();
+            }
+        }
+
         ws.SheetView.FreezeRows(1);
         ws.Range(1, 1, Math.Max(r - 1, 1), headers.Count).SetAutoFilter();
         ws.Protect()
@@ -225,6 +233,7 @@ public static class CsvExportWriter
             ];
             cells.AddRange(languages.Select(l => row.Translations.FirstOrDefault(t => string.Equals(t.Key, l, StringComparison.OrdinalIgnoreCase)).Value));
             cells.AddRange(languages.Select(l => row.Status(l).ToString()));
+            cells.AddRange(languages.Select(row.TargetDigest));
             WriteLine(writer, cells.Select(FormulaGuard.Escape).ToList());
         }
     }

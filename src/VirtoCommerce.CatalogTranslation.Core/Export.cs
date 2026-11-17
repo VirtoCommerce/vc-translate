@@ -77,6 +77,15 @@ public sealed class ExportRow
     /// <summary>Current value per target language, in column order; null = not translated.</summary>
     public required IReadOnlyList<KeyValuePair<string, string?>> Translations { get; init; }
 
+    /// <summary>
+    /// Q5: <see cref="Core.SourceDigest"/> of each current target value (by language), written to the hidden
+    /// <c>Target Digest:</c> columns. Null leaves those cells empty, which turns the check off for the row.
+    /// </summary>
+    public IReadOnlyDictionary<string, string>? TargetDigests { get; init; }
+
+    public string? TargetDigest(string language) =>
+        TargetDigests is not null && TargetDigests.TryGetValue(language, out string? digest) ? digest : null;
+
     public TranslationStatus Status(string language)
     {
         string? value = Translations.FirstOrDefault(t => string.Equals(t.Key, language, StringComparison.OrdinalIgnoreCase)).Value;
@@ -164,6 +173,7 @@ public static class ExportRowBuilder
                     SourceValue = field.Source!,
                     SourceDigest = SourceDigest.Compute(field.Source),
                     Translations = translations,
+                    TargetDigests = translations.ToDictionary(t => t.Key, t => SourceDigest.Compute(t.Value), StringComparer.OrdinalIgnoreCase),
                 });
             }
         }

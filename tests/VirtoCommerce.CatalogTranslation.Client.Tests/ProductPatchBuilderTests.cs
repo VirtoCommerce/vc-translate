@@ -86,6 +86,7 @@ public class ProductPatchBuilderTests
 
         Assert.Equal(
             [
+                "test /reviews",
                 $"test /reviews/1/id = {id1}", "test /reviews/1/content = <p>Alt</p>", "replace /reviews/1/content = <p>Neu</p>",
                 $"test /reviews/4/id = {dto.Reviews[4].Id}", "test /reviews/4/content = <p>Vieux</p>", "remove /reviews/4",
                 $"test /reviews/3/id = {dto.Reviews[3].Id}", "test /reviews/3/content = Compact FR", "remove /reviews/3",
@@ -101,7 +102,7 @@ public class ProductPatchBuilderTests
     {
         List<JsonElement> ops = Ops(Dto(Variation()), ("description:FullReview", Apply("de-DE", "<p>x</p>")), ("description:FullReview", Delete("en-US")));
 
-        Assert.Equal(["add /reviews/-"], ops.Skip(2).Select(Show));
+        Assert.Equal(["test /reviews", "add /reviews/-"], ops.Skip(2).Select(Show));
     }
 
     [Fact]
@@ -186,11 +187,45 @@ public class ProductPatchBuilderTests
             } },
         ]));
 
-        JsonElement values = Ops(dto, ("property:Material", Apply("de-DE", "Edelstahl")))[3].GetProperty("value");
+        JsonElement values = Ops(dto, ("property:Material", Apply("de-DE", "Edelstahl")))[^1].GetProperty("value");
 
         Assert.Equal("v1", values[0].GetProperty("id").GetString());
         Assert.Equal("a", values[0].GetProperty("alias").GetString());
         Assert.Equal(("v2", "Edelstahl"), (values[1].GetProperty("id").GetString(), values[1].GetProperty("value").GetString()));
+    }
+
+    [Fact]
+    public void Every_own_property_value_is_pinned_as_read()
+    {
+        ProductDto dto = Dto(Product("x", "X", "X", properties:
+        [
+            new { id = "M", name = "Material", valueType = "ShortText", multilanguage = true, values = new object[]
+            {
+                new { languageCode = "en-US", value = "Steel", isInherited = true },
+                new { id = "v1", languageCode = "en-US", value = "Steel" },
+                new { id = "v2", languageCode = "de-DE", value = "Stahl" },
+            } },
+        ]));
+
+        List<string> ops = Ops(dto, ("property:Material", Apply("de-DE", "Edelstahl"))).Skip(2).Select(Show).ToList();
+
+        // indices of the full list as read (the inherited value counts); the value is the one read, not the edit
+        Assert.Equal(
+            ["test /properties/0/name = Material", "test /properties/0/values/1/id = v1", "test /properties/0/values/1/value = Steel",
+             "test /properties/0/values/2/id = v2", "test /properties/0/values/2/value = Stahl", "replace /properties/0/values"],
+            ops);
+    }
+
+    [Fact]
+    public void Empty_values_do_not_count_as_list_positions()
+    {
+        // ProductMapper shows "LED-Licht" as de-DE [1]: the empty value before it must not be the one replaced
+        ProductDto dto = Dto(Product("x", "X", "X", properties:
+            [Property("Features", multivalue: true, values: [Value("en-US", "LED work light"), Value("de-DE", ""), Value("de-DE", "LED-Licht")])]));
+
+        JsonElement values = Ops(dto, ("property:Features[1]", Apply("de-DE", "LED-Arbeitslicht")))[^1].GetProperty("value");
+
+        Assert.Equal(["LED work light", "", "LED-Arbeitslicht"], values.EnumerateArray().Select(v => v.GetProperty("value").GetString()));
     }
 
     [Fact]
@@ -199,7 +234,7 @@ public class ProductPatchBuilderTests
         ProductDto dto = Dto(Product("x", "X", "X", properties:
             [Property("Material", values: [Value("en-US", "Steel", inherited: true), Value("de-DE", "Stahl")])]));
 
-        JsonElement values = Ops(dto, ("property:Material", Apply("fr-FR", "Acier")))[3].GetProperty("value");
+        JsonElement values = Ops(dto, ("property:Material", Apply("fr-FR", "Acier")))[^1].GetProperty("value");
 
         Assert.Equal(["de-DE", "fr-FR"], values.EnumerateArray().Select(v => v.GetProperty("languageCode").GetString()));
     }
@@ -230,6 +265,20 @@ public class ProductImporterTests
     private static ProductPatch Patch(string id) => new(id, "CODE-" + id, [new PatchOperation("replace", "/id", id)]);
 
     [Fact]
+    public async Task A_batch_save_without_an_answer_is_not_reported_as_a_conflict()
+    {
+        StubHandler stub = new(r => r.Path == "/api/catalog/products"
+            ? throw new HttpRequestException("connection reset")
+            : StubHandler.Status(HttpStatusCode.BadRequest, "{\"catalogProduct\":[\"The current value 'x' at path 'y' is not equal to the test value 'z'.\"]}"));
+        using VcApiClient client = Client(stub);
+
+        IReadOnlyList<PatchResult> results = await new ProductImporter(client, "cat", new CatalogLanguages("en-US", [])).WriteAsync([Patch("a"), Patch("b")]);
+
+        Assert.All(results, r => Assert.StartsWith("Probably saved: the batch save got no answer", r.Error, StringComparison.Ordinal));
+        Assert.StartsWith("Maybe not saved: the platform didn't answer", ProductImporter.Explain(new VcApiException("PATCH: no answer")), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Load_reads_by_code_then_full_details()
     {
         StubHandler stub = new(r => r.Path.EndsWith("/products-by-codes", StringComparison.Ordinal)
@@ -243,7 +292,8 @@ public class ProductImporterTests
 
         Assert.Equal(1, batch.Count);
         Assert.Equal("SKU-1042", batch.Find("SKU-1042-B")!.MainProductCode);
-        Assert.Null(batch.Find("sku-1042-b"));
+        Assert.Same(batch.Find("SKU-1042-B"), batch.Find("sku-1042-b"));  // the only product matching ignoring case
+        Assert.Null(batch.Find("SKU-1042-C"));
         Assert.Equal(["/api/catalog/cat/products-by-codes", "/api/catalog/products/plenty", "/api/catalog/products/plenty"], stub.Requests.Select(r => r.Path));
         Assert.Equal("[\"SKU-1042-B\"]", stub.Requests[0].Body);
     }

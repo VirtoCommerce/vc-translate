@@ -140,8 +140,22 @@ public static class ImportFileReader
     public static ImportFile ReadCsv(string path, Stream stream)
     {
         ArgumentNullException.ThrowIfNull(stream);
-        using StreamReader reader = new(stream, new UTF8Encoding(false), detectEncodingFromByteOrderMarks: true);
-        List<List<string>> records = ParseCsv(reader.ReadToEnd(), path);
+        string text;
+        try
+        {
+            // strict: Excel's plain "CSV (Comma delimited)" is Windows-1252, which would otherwise turn every ü into U+FFFD
+            using StreamReader reader = new(stream, new UTF8Encoding(false, throwOnInvalidBytes: true), detectEncodingFromByteOrderMarks: true);
+            text = reader.ReadToEnd();
+        }
+        catch (DecoderFallbackException ex)
+        {
+            throw new ImportFileException($"{path} isn't UTF-8 text, so its accented characters can't be read. In Excel, save it with the type \"CSV UTF-8 (Comma delimited)\".", ex);
+        }
+
+        // Excel with a German or French regional format saves CSV with semicolons
+        string header = text.Split('\n', 2)[0];
+        char delimiter = !header.Contains(',', StringComparison.Ordinal) && header.Contains(';', StringComparison.Ordinal) ? ';' : ',';
+        List<List<string>> records = ParseCsv(text, path, delimiter);
         if (records.Count == 0)
         {
             throw new ImportFileException($"{path} is empty.");
@@ -186,6 +200,12 @@ public static class ImportFileReader
             throw new ImportFileException($"{path}: no '{TranslationColumns.TranslationPrefix}<language>' columns found.");
         }
 
+        List<(string Language, int Column)> targetDigests = headers
+            .Select((h, i) => (Header: h, Column: i))
+            .Where(x => x.Header.StartsWith(TranslationColumns.TargetDigestPrefix, StringComparison.OrdinalIgnoreCase))
+            .Select(x => (x.Header[TranslationColumns.TargetDigestPrefix.Length..].Trim(), x.Column))
+            .ToList();
+
         int code = index[TranslationColumns.ProductCode];
         int field = index[TranslationColumns.Field];
         int digest = index[TranslationColumns.SourceDigest];
@@ -209,6 +229,11 @@ public static class ImportFileReader
                     Field = Cell(field)?.Trim() ?? string.Empty,
                     SourceDigest = Cell(digest)?.Trim(),
                     Translations = translations.ToDictionary(t => t.Language, t => Cell(t.Column), StringComparer.OrdinalIgnoreCase),
+                    TargetDigests = targetDigests
+                        .Select(t => (t.Language, Digest: Cell(t.Column)?.Trim()))
+                        .Where(t => t.Language.Length > 0 && !string.IsNullOrEmpty(t.Digest))
+                        .DistinctBy(t => t.Language, StringComparer.OrdinalIgnoreCase)
+                        .ToDictionary(t => t.Language, t => t.Digest!, StringComparer.OrdinalIgnoreCase),
                 },
                 PadTo(cells, headers.Count)));
         }
@@ -235,8 +260,8 @@ public static class ImportFileReader
         return list;
     }
 
-    /// <summary>RFC 4180: comma-separated, double-quoted fields may contain commas, quotes ("") and line breaks.</summary>
-    internal static List<List<string>> ParseCsv(string text, string path)
+    /// <summary>RFC 4180: comma-separated (or <paramref name="delimiter"/>), double-quoted fields may contain the delimiter, quotes ("") and line breaks.</summary>
+    internal static List<List<string>> ParseCsv(string text, string path, char delimiter = ',')
     {
         List<List<string>> records = [];
         List<string> record = [];
@@ -274,7 +299,7 @@ public static class ImportFileReader
                     quoted = true;
                     fieldStarted = true;
                     break;
-                case ',':
+                case var d when d == delimiter:
                     record.Add(field.ToString());
                     field.Clear();
                     fieldStarted = true;

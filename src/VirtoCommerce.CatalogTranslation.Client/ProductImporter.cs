@@ -14,9 +14,25 @@ public sealed class ImportBatch
 
     public int Count => _byCode.Count;
 
-    public ProductContent? Find(string code) => _byCode.TryGetValue(code.Trim(), out (ProductDto Dto, ProductContent Content) p) ? p.Content : null;
+    public ProductContent? Find(string code) => Lookup(code)?.Content;
 
-    internal ProductDto? FindDto(string code) => _byCode.TryGetValue(code.Trim(), out (ProductDto Dto, ProductContent Content) p) ? p.Dto : null;
+    internal ProductDto? FindDto(string code) => Lookup(code)?.Dto;
+
+    /// <summary>
+    /// Exact code first. Otherwise ignoring case, but only when that matches a single product: the platform's code
+    /// lookup follows the database collation (case-insensitive on SQL Server, case-sensitive on PostgreSQL).
+    /// </summary>
+    private (ProductDto Dto, ProductContent Content)? Lookup(string code)
+    {
+        string key = code.Trim();
+        if (_byCode.TryGetValue(key, out (ProductDto Dto, ProductContent Content) exact))
+        {
+            return exact;
+        }
+
+        List<(ProductDto Dto, ProductContent Content)> matches = _byCode.Where(kv => string.Equals(kv.Key, key, StringComparison.OrdinalIgnoreCase)).Select(kv => kv.Value).Take(2).ToList();
+        return matches.Count == 1 ? matches[0] : null;
+    }
 }
 
 /// <summary>Outcome of saving one product.</summary>
@@ -43,7 +59,8 @@ public sealed class ProductImporter(VcApiClient client, string catalogId, Catalo
             ids.AddRange((found ?? []).Where(p => p.Id is not null).Select(p => p.Id!));
         }
 
-        List<ProductDto> products = await PlentyAsync(ids, ProductReader.ResponseGroup, cancellationToken).ConfigureAwait(false);
+        // two spellings of one code ("SKU-1", "sku-1") return the same product on a case-insensitive database
+        List<ProductDto> products = await PlentyAsync(ids.Distinct(StringComparer.OrdinalIgnoreCase).ToList(), ProductReader.ResponseGroup, cancellationToken).ConfigureAwait(false);
         Dictionary<string, string> mainCodes = products.Where(p => p.Id is not null).ToDictionary(p => p.Id!, p => p.Code ?? p.Id!, StringComparer.OrdinalIgnoreCase);
         List<string> missingMains = products.Where(p => p.MainProductId is not null && !mainCodes.ContainsKey(p.MainProductId)).Select(p => p.MainProductId!).Distinct().ToList();
         foreach (ProductDto main in await PlentyAsync(missingMains, "ItemInfo", cancellationToken).ConfigureAwait(false))
@@ -94,6 +111,7 @@ public sealed class ProductImporter(VcApiClient client, string catalogId, Catalo
         List<PatchResult> results = [];
         foreach (ProductPatch[] chunk in patches.Chunk(batchSize))
         {
+            bool bulkUnanswered = false;
             if (chunk.Length > 1)
             {
                 try
@@ -102,9 +120,11 @@ public sealed class ProductImporter(VcApiClient client, string catalogId, Catalo
                     results.AddRange(chunk.Select(p => new PatchResult(p.ProductId, p.ProductCode, true)));
                     continue;
                 }
-                catch (VcApiException)
+                catch (VcApiException ex)
                 {
-                    // bulk PATCH is all-or-nothing (F2): nothing was saved; retry one by one to find the failing product
+                    // bulk PATCH is all-or-nothing (F2): retry one by one to find the failing product. Without an
+                    // answer (timeout, dropped connection) the batch may have been saved after all.
+                    bulkUnanswered = ex.StatusCode is null;
                 }
             }
 
@@ -117,7 +137,7 @@ public sealed class ProductImporter(VcApiClient client, string catalogId, Catalo
                 }
                 catch (VcApiException ex)
                 {
-                    results.Add(new PatchResult(p.ProductId, p.ProductCode, false, Explain(ex)));
+                    results.Add(new PatchResult(p.ProductId, p.ProductCode, false, Explain(ex, bulkUnanswered)));
                 }
             }
         }
@@ -125,11 +145,19 @@ public sealed class ProductImporter(VcApiClient client, string catalogId, Catalo
         return results;
     }
 
-    internal static string Explain(VcApiException ex)
+    internal static string Explain(VcApiException ex, bool bulkUnanswered = false)
     {
+        const string rerun = "Run the import again to check: rows already in the catalog come out Unchanged.";
+        if (ex.StatusCode is null)
+        {
+            return "Maybe not saved: the platform didn't answer, so the product may or may not have been saved. " + rerun;
+        }
+
         if (ex.Message.Contains("not equal to the test value", StringComparison.Ordinal))
         {
-            return "Not saved: the product changed in the catalog while importing. Run the import again.";
+            return bulkUnanswered
+                ? "Probably saved: the batch save got no answer, and afterwards the product no longer matched what was read, most likely because that save went through. " + rerun
+                : "Not saved: the product changed in the catalog while importing. Run the import again.";
         }
 
         return ex.StatusCode switch

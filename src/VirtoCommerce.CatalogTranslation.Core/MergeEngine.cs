@@ -100,7 +100,79 @@ public static class MergeEngine
             result.Add(Evaluate(row, resolveProduct(row), languages, options));
         }
 
+        RejectListGaps(result);
         return result;
+    }
+
+    /// <summary>
+    /// <c>property:Name[n]</c> pairs the n-th value of each language with the n-th source value by position: a
+    /// language's values must stay a gap-free prefix. A write that would leave a gap (filling [3] while [2] stays
+    /// empty) or move later values up (deleting [1] while [2] stays) would pair them with other source values on the
+    /// next export, so it becomes an Error. Needs all rows of a product, as <see cref="Plan"/> gets them.
+    /// </summary>
+    private static void RejectListGaps(List<RowDecision> decisions)
+    {
+        List<IGrouping<string, int>> groups = Enumerable.Range(0, decisions.Count)
+            .Where(i => decisions[i].Product is not null && decisions[i].Field is { Kind: FieldKind.Property, Index: not null })
+            .GroupBy(i => decisions[i].Product!.Code + "\u0001" + decisions[i].Field!.Qualifier, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        foreach (IGrouping<string, int> group in groups)
+        {
+            ProductContent product = decisions[group.First()].Product!;
+            string property = decisions[group.First()].Field!.Qualifier!;
+            int count = 0;
+            while (product.GetField(FieldKey.Property(property, count + 1)) is not null)
+            {
+                count++;
+            }
+
+            foreach (string language in group.SelectMany(i => decisions[i].Languages).Where(l => l.IsWrite).Select(l => l.Language).Distinct(StringComparer.OrdinalIgnoreCase).ToList())
+            {
+                // repeat: rejecting one write can expose a gap for another
+                bool changed = true;
+                while (changed)
+                {
+                    changed = false;
+                    bool[] present = new bool[count + 1];
+                    for (int k = 1; k <= count; k++)
+                    {
+                        present[k] = !string.IsNullOrWhiteSpace(product.GetField(FieldKey.Property(property, k))!.GetTranslation(language));
+                    }
+
+                    List<(int ListIndex, int Position, LanguageDecision Decision)> writes = [];
+                    foreach (int i in group)
+                    {
+                        RowDecision d = decisions[i];
+                        if (d.Languages.FirstOrDefault(l => l.IsWrite && string.Equals(l.Language, language, StringComparison.OrdinalIgnoreCase)) is { } w && d.Field!.Index <= count)
+                        {
+                            writes.Add((i, d.Field!.Index!.Value, w));
+                            present[d.Field.Index.Value] = w.Action == RowAction.Apply;
+                        }
+                    }
+
+                    foreach ((int i, int k, LanguageDecision w) in writes)
+                    {
+                        string? message = w.Action == RowAction.Apply
+                            ? Enumerable.Range(1, k - 1).FirstOrDefault(j => !present[j]) is int gap and > 0
+                                ? $"{language} has no value for {property}[{gap}], so this one can't be stored as {property}[{k}]: list values are paired with the source by position. Translate the earlier values too."
+                                : null
+                            : Enumerable.Range(k + 1, count - k).Any(j => present[j])
+                                ? $"Deleting {property}[{k}] would move the later {language} values up a position, pairing them with other source values. Delete from the last value, or type the corrected text instead."
+                                : null;
+                        if (message is not null)
+                        {
+                            RowDecision d = decisions[i];
+                            decisions[i] = d with
+                            {
+                                Languages = d.Languages.Select(l => ReferenceEquals(l, w) ? l with { Action = RowAction.Error, NewValue = null, Message = message } : l).ToList(),
+                            };
+                            changed = true;
+                            break;
+                        }
+                    }
+                }
+            }
+        }
     }
 
     public static RowDecision Evaluate(ImportRow row, ProductContent? product, CatalogLanguages languages, MergeOptions? options = null)
@@ -195,8 +267,14 @@ public static class MergeEngine
             staleOverridden = true;
         }
 
-        if (row.TargetDigests.TryGetValue(language, out string? targetDigest) && !string.IsNullOrWhiteSpace(targetDigest)
-            && !SourceDigest.Matches(targetDigest, current))
+        // Q5: checked only when the cell would change the value, so re-importing a file that was already applied
+        // (the target now differs from export time because of that import) stays Unchanged
+        bool targetChanged = row.TargetDigests.TryGetValue(language, out string? targetDigest) && !string.IsNullOrWhiteSpace(targetDigest)
+            && !SourceDigest.Matches(targetDigest, current);
+        string value = TextNormalizer.Normalize(cell);
+        bool delete = string.Equals(value, DeleteMarker, StringComparison.OrdinalIgnoreCase);
+        bool noChange = delete ? string.IsNullOrWhiteSpace(current) : TextNormalizer.AreEquivalent(value, current);
+        if (targetChanged && !noChange)
         {
             if (!options.AcceptStale)
             {
@@ -207,12 +285,11 @@ public static class MergeEngine
         }
 
         string staleNote = staleOverridden ? " (stale, accepted with --accept-stale)" : string.Empty;
-        string value = TextNormalizer.Normalize(cell);
 
         // BR-2: [DELETE]
-        if (string.Equals(value, DeleteMarker, StringComparison.OrdinalIgnoreCase))
+        if (delete)
         {
-            return string.IsNullOrWhiteSpace(current)
+            return noChange
                 ? new LanguageDecision(language, RowAction.Unchanged, Message: "Nothing to delete" + staleNote) { StaleOverridden = staleOverridden }
                 : new LanguageDecision(language, RowAction.Delete, Message: staleOverridden ? staleNote.Trim() : null) { StaleOverridden = staleOverridden };
         }
@@ -228,7 +305,7 @@ public static class MergeEngine
         }
 
         // BR-2 / BR-7
-        if (TextNormalizer.AreEquivalent(value, current))
+        if (noChange)
         {
             return new LanguageDecision(language, RowAction.Unchanged, Message: "Same as the current value" + staleNote) { StaleOverridden = staleOverridden };
         }

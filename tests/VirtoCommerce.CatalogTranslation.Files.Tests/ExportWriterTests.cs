@@ -63,7 +63,7 @@ public class ExportWriterTests
         Assert.Equal(
             [
                 "Product Code", "Product Id", "Product Name", "Category Path", "Field", "Field Type", "Source Language", "Source Value", "Source Digest",
-                "Translation: de-DE", "Translation: fr-FR", "Status: de-DE", "Status: fr-FR",
+                "Translation: de-DE", "Translation: fr-FR", "Status: de-DE", "Status: fr-FR", "Target Digest: de-DE", "Target Digest: fr-FR",
             ],
             ws.Row(1).CellsUsed().Select(c => c.GetString()));
         Assert.Equal(4, ws.LastRowUsed()!.RowNumber());
@@ -200,9 +200,9 @@ public class ExportWriterTests
         Assert.Equal([0xEF, 0xBB, 0xBF], bytes[..3]);
         string text = Encoding.UTF8.GetString(bytes[3..]);
         string[] lines = text.Split("\r\n");
-        Assert.Equal("Product Code,Product Id,Product Name,Category Path,Field,Field Type,Source Language,Source Value,Source Digest,Translation: de-DE,Translation: fr-FR,Status: de-DE,Status: fr-FR", lines[0]);
+        Assert.Equal("Product Code,Product Id,Product Name,Category Path,Field,Field Type,Source Language,Source Value,Source Digest,Translation: de-DE,Translation: fr-FR,Status: de-DE,Status: fr-FR,Target Digest: de-DE,Target Digest: fr-FR", lines[0]);
         Assert.StartsWith("SKU-1042,p1,Cordless drill,Tools/Drills,name,Text,en-US,Cordless drill,", lines[1], StringComparison.Ordinal);
-        Assert.EndsWith(",Akku-Bohrer,,Translated,Missing", lines[1], StringComparison.Ordinal);
+        Assert.EndsWith(",Akku-Bohrer,,Translated,Missing,,", lines[1], StringComparison.Ordinal);  // rows built by hand carry no target digests
         Assert.Contains("\"<p>Motor, \"\"quiet\"\"\nline 2</p>\"", text, StringComparison.Ordinal);
         Assert.Contains(",'=1+1 formula-like,", text, StringComparison.Ordinal);
         Assert.Contains(",'-Glasfaser,", text, StringComparison.Ordinal);

@@ -144,6 +144,51 @@ public sealed class EndToEndTests(E2EPlatform platform, ITestOutputHelper output
         }
     }
 
+    [E2EFact]
+    public async Task Q5_a_translation_edited_in_the_back_office_after_export_is_stale_and_new_descriptions_are_added_under_a_guard()
+    {
+        // start without a French FullReview on SKU-1043, so the import below has to add one (test /reviews guard)
+        string clear = platform.PathOf("q5-clear.xlsx");
+        E2EPlatform.Fill(await platform.ExportAsync("q5a.xlsx"), clear, ("SKU-1043", "description:FullReview", "fr-FR", "[DELETE]"));
+        Assert.Equal(0, (await Run("import", clear)).ExitCode);
+
+        string export = await platform.ExportAsync("q5.xlsx");
+        string original = E2EPlatform.LocalizedName(await platform.ProductAsync(Drill), "de-DE")!;
+        string edited = $"Akku-Bohrschrauber ({Stamp}, back office)";
+        await SetGermanNameAsync(original, edited);
+        try
+        {
+            string file = platform.PathOf("q5-translated.xlsx");
+            string review = $"<p>Perceuse à percussion ({Stamp})</p>";
+            E2EPlatform.Fill(export, file, ("SKU-1042", "name", "de-DE", $"Akku-Bohrschrauber ({Stamp}, translator)"), ("SKU-1043", "description:FullReview", "fr-FR", review));
+
+            CliResult import = await Run("import", file);
+
+            Assert.Equal(2, import.ExitCode);
+            string results = platform.PathOf("q5-translated.results.xlsx");
+            Assert.Equal("Stale", E2EPlatform.ResultAction(results, "SKU-1042", "name", "de-DE"));
+            Assert.Equal(edited, E2EPlatform.LocalizedName(await platform.ProductAsync(Drill), "de-DE"));
+            Assert.Equal("Applied", E2EPlatform.ResultAction(results, "SKU-1043", "description:FullReview", "fr-FR"));
+            Assert.Equal(review, E2EPlatform.Review(await platform.ProductAsync(HammerDrill), "FullReview", "fr-FR"));
+        }
+        finally
+        {
+            await SetGermanNameAsync(edited, original);
+        }
+    }
+
+    private async Task SetGermanNameAsync(string from, string to)
+    {
+        object[] ops =
+        [
+            new { op = "replace", path = "/id", value = Drill },
+            new { op = "replace", path = "/variations", value = (object?)null },
+            new { op = "test", path = "/localizedName/values/de-DE", value = from },
+            new { op = "replace", path = "/localizedName/values/de-DE", value = to },
+        ];
+        await platform.Admin.WriteAsync<JsonElement>(HttpMethod.Patch, "api/catalog/products/" + Drill, ops);
+    }
+
     private async Task SetQuickReviewAsync(JsonElement product, string from, string to)
     {
         int index = product.GetProperty("reviews").EnumerateArray().ToList()

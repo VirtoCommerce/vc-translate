@@ -110,6 +110,10 @@ internal sealed class ReviewDto
     public string? Content { get; set; }
 
     public bool IsInherited { get; set; }
+
+    /// <summary>Every other field (createdDate, modifiedBy…), kept so <c>test /reviews</c> can send the list back as read.</summary>
+    [System.Text.Json.Serialization.JsonExtensionData]
+    public Dictionary<string, JsonElement>? Extra { get; set; }
 }
 
 internal sealed class PropertyDto

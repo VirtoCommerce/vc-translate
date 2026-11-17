@@ -145,8 +145,8 @@ public sealed class ImportCommandTests : IDisposable
             [
                 "replace /id", "replace /variations",
                 "add /localizedName/values/fr-FR",
-                "add /reviews/-",
-                "test /properties/1/name", "replace /properties/1/values",
+                "test /reviews", "add /reviews/-",
+                "test /properties/1/name", "replace /properties/1/values",  // the fixture values have no ids to pin
             ],
             ops);
         Assert.Contains("Saved 1 product(s).", h.Out.ToString(), StringComparison.Ordinal);

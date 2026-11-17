@@ -124,6 +124,13 @@ internal static class ProductPatchBuilder
             }
         }
 
+        // an index can't be tested for absence: pin the whole list, so a review of the same type and language added
+        // in the back office meanwhile fails the save instead of ending up twice (verified on platform 3.1096)
+        if (adds.Count > 0)
+        {
+            ops.Add(new("test", "/reviews", reviews));
+        }
+
         ops.AddRange(replaces);
         ops.AddRange(removes.OrderByDescending(r => r.Index).SelectMany(r => r.Ops));
         ops.AddRange(adds);
@@ -158,18 +165,34 @@ internal static class ProductPatchBuilder
 
             PropertyDto property = properties[pi];
 
+            // the whole list is replaced, so pin every own value as read (index in the full list, inherited ones
+            // included), before the edits below change the value objects. A test on the whole array fails even when
+            // nothing changed (verified on platform 3.1096). A value appended meanwhile can't be detected: JSON Patch
+            // has no test for absence.
+            ops.Add(new("test", $"/properties/{pi}/name", property.Name));
+            PropertyValueDto[] all = property.Values ?? [];
+            for (int j = 0; j < all.Length; j++)
+            {
+                if (!all[j].IsInherited && Id(all[j]) is { } id)
+                {
+                    ops.Add(new("test", $"/properties/{pi}/values/{j}/id", id));
+                    ops.Add(new("test", $"/properties/{pi}/values/{j}/value", all[j].Value.Clone()));
+                }
+            }
+
             // inherited values aren't stored on this product; writing them would create owned copies
             List<PropertyValueDto?> values = (property.Values ?? []).Where(v => !v.IsInherited).Cast<PropertyValueDto?>().ToList();
             PropertyValueDto? template = values.FirstOrDefault();
             List<PropertyValueDto?> original = [.. values];
 
-            // [n] is the n-th value of the language as read, so positions come from the read, not from the edited
-            // list (a [DELETE] of [1] must not shift [2])
-            List<string?> languages = values.Select(v => v!.LanguageCode?.Trim()).ToList();
+            // [n] is the n-th non-empty value of the language as read (the same count as ProductMapper), so positions
+            // come from the read, not from the edited list. MergeEngine.Plan has already rejected writes that would
+            // leave a gap or move later values.
+            List<(string? Language, bool HasText)> read = values.Select(v => (v!.LanguageCode?.Trim(), !string.IsNullOrWhiteSpace(ProductMapper.Text(v.Value)))).ToList();
             foreach ((FieldKey field, LanguageDecision d) in group.OrderBy(w => w.Field.Index ?? 1))
             {
-                List<int> positions = languages.Select((l, i) => (l, i))
-                    .Where(x => string.Equals(x.l, d.Language, StringComparison.OrdinalIgnoreCase))
+                List<int> positions = read.Select((x, i) => (x, i))
+                    .Where(x => x.x.HasText && string.Equals(x.x.Language, d.Language, StringComparison.OrdinalIgnoreCase))
                     .Select(x => x.i).ToList();
                 int n = (field.Index ?? 1) - 1;
                 if (d.Action == RowAction.Delete)
@@ -192,7 +215,6 @@ internal static class ProductPatchBuilder
                 }
             }
 
-            ops.Add(new("test", $"/properties/{pi}/name", property.Name));
             ops.Add(new("replace", $"/properties/{pi}/values", values.Where(v => v is not null).ToList()));
         }
     }
