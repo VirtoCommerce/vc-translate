@@ -15,6 +15,8 @@ Every command and output below comes from a rehearsal on 2026-11-16. The setup s
 | `files\1-export.xlsx` | What `vc-translate export` produces for the demo catalog |
 | `files\2-translated.xlsx` | The same workbook after the translator filled it, with one deliberate mistake |
 | `files\3-translated-fixed.xlsx` | The translator's corrected file |
+| `vc-translate-showcase.mp4` | A 1:44 silent video of steps 1-8, recorded live; for when you can't run the demo |
+| `video\` | The scripts that recorded and rendered the video |
 
 The demo catalog is **VCST-6666 Translation Test**. Its source language is en-US, and it has de-DE and fr-FR as target languages.
 
@@ -285,3 +287,14 @@ dotnet test tests\VirtoCommerce.CatalogTranslation.E2E.Tests --filter Write_demo
 ```
 
 The translator's texts are in `tests\VirtoCommerce.CatalogTranslation.E2E.Tests\DemoFilesTests.cs`.
+
+## Re-making the video
+
+`vc-translate-showcase.mp4` is rendered from a live run, so re-make it after a change to the tool's output or the demo files. It needs Python with Pillow and openpyxl, `ffmpeg` on `PATH`, and the Windows fonts Cascadia Code and Segoe UI. With the platform running and `Setup-Demo.ps1` run once:
+
+```powershell
+python demo\video\capture.py    # runs the demo commands (about 2 minutes), saves output to demo\video\capture
+python demo\video\render.py     # writes demo\vc-translate-showcase.mp4
+```
+
+`capture.py` resets the demo catalog before, during and after the run. The scenes, captions and timing are in `render.py`.

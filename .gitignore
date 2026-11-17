@@ -488,3 +488,4 @@ spikes/.vc-local.env
 
 # demo run output (demo\Setup-Demo.ps1 re-creates it)
 demo/work/
+demo/video/capture/
