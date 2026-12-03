@@ -10,9 +10,6 @@ name: Publish NuGet
 # (publish-nuget.yml), with no environment. No NUGET_KEY secret is involved.
 on:
   workflow_dispatch:
-  # TEMPORARY: publish an alpha from the PR branch before merge. Remove before merging.
-  push:
-    branches: [VCST-6129-publish-nuget]
 
 permissions:
   contents: read
