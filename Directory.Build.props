@@ -13,5 +13,9 @@
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <RepositoryUrl>https://github.com/VirtoCommerce/vc-translate</RepositoryUrl>
     <Description>Excel/CSV round trip of Virto Commerce catalog product translations (VCST-6666).</Description>
+    <PackageProjectUrl>https://github.com/VirtoCommerce/vc-translate</PackageProjectUrl>
+    <PackageTags>virtocommerce;catalog;translation;localization;excel;xlsx;cli</PackageTags>
+    <!-- only the vc-translate tool is published; libraries and tests stay internal -->
+    <IsPackable>false</IsPackable>
   </PropertyGroup>
 </Project>

@@ -1,3 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- Pure rules: field keys, source digest, merge engine, HTML allow-list, formula guard. No HTTP, no file formats. -->
+  <ItemGroup>
+    <PackageReference Include="HtmlSanitizer" Version="11.0.26" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="VirtoCommerce.CatalogTranslation.Core.Tests" />
+  </ItemGroup>
 </Project>

@@ -6,8 +6,10 @@
     <Project Path="src/VirtoCommerce.CatalogTranslation.Files/VirtoCommerce.CatalogTranslation.Files.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/VirtoCommerce.CatalogTranslation.Cli.Tests/VirtoCommerce.CatalogTranslation.Cli.Tests.csproj" />
     <Project Path="tests/VirtoCommerce.CatalogTranslation.Client.Tests/VirtoCommerce.CatalogTranslation.Client.Tests.csproj" />
     <Project Path="tests/VirtoCommerce.CatalogTranslation.Core.Tests/VirtoCommerce.CatalogTranslation.Core.Tests.csproj" />
+    <Project Path="tests/VirtoCommerce.CatalogTranslation.E2E.Tests/VirtoCommerce.CatalogTranslation.E2E.Tests.csproj" />
     <Project Path="tests/VirtoCommerce.CatalogTranslation.Files.Tests/VirtoCommerce.CatalogTranslation.Files.Tests.csproj" />
   </Folder>
 </Solution>

@@ -1,0 +1,555 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>vc-translate user manual</title>
+<style>
+:root {
+  --bg: #ffffff; --fg: #1f2328; --muted: #59636e; --border: #d1d9e0;
+  --code-bg: #f3f5f7; --accent: #0b63c4; --th-bg: #f6f8fa; --side-bg: #f8fafc;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f1115; --fg: #e6e8eb; --muted: #9aa4af; --border: #2f353d;
+    --code-bg: #1a1e24; --accent: #6cb6ff; --th-bg: #171b21; --side-bg: #13161b;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--fg);
+  font: 16px/1.6 "Segoe UI", system-ui, -apple-system, Helvetica, Arial, sans-serif;
+}
+.layout { display: flex; max-width: 1200px; margin: 0 auto; }
+nav.toc {
+  position: sticky; top: 0; align-self: flex-start; width: 270px; flex: none;
+  max-height: 100vh; overflow-y: auto; padding: 24px 16px; font-size: 14px;
+  background: var(--side-bg); border-right: 1px solid var(--border);
+}
+nav.toc .title { font-weight: 600; margin-bottom: 8px; }
+nav.toc ul { list-style: none; margin: 0; padding-left: 12px; }
+nav.toc > div > ul { padding-left: 0; }
+nav.toc li { margin: 3px 0; }
+main { flex: 1; min-width: 0; padding: 24px 40px 64px; }
+h1 { font-size: 2em; margin-top: 0; }
+h2 { font-size: 1.5em; margin-top: 2em; padding-bottom: .3em; border-bottom: 1px solid var(--border); }
+h3 { font-size: 1.2em; margin-top: 1.6em; }
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+hr { border: 0; border-top: 1px solid var(--border); margin: 2em 0; }
+code {
+  font: 0.88em "Cascadia Code", Consolas, "SFMono-Regular", Menlo, monospace;
+  background: var(--code-bg); padding: .15em .35em; border-radius: 4px;
+}
+pre { background: var(--code-bg); padding: 12px 16px; border-radius: 6px; overflow-x: auto; }
+pre code { background: none; padding: 0; font-size: 0.85em; }
+table { border-collapse: collapse; margin: 1em 0; display: block; overflow-x: auto; }
+th, td { border: 1px solid var(--border); padding: 6px 12px; text-align: left; vertical-align: top; }
+th { background: var(--th-bg); }
+.source { color: var(--muted); font-size: 13px; margin-top: 3em; }
+@media (max-width: 860px) {
+  .layout { display: block; }
+  nav.toc { position: static; width: auto; max-height: none; border-right: 0; border-bottom: 1px solid var(--border); }
+  main { padding: 16px; }
+}
+@media print {
+  nav.toc { display: none; }
+  main { padding: 0; }
+  pre, table { break-inside: avoid; }
+}
+</style>
+</head>
+<body>
+<div class="layout">
+<nav class="toc"><div class="title">Contents</div><div class="toc">
+<ul>
+<li><a href="#1-set-up">1. Set up</a><ul>
+<li><a href="#11-prepare-the-catalog-administrator">1.1 Prepare the catalog (administrator)</a></li>
+<li><a href="#12-create-an-api-key-administrator">1.2 Create an API key (administrator)</a></li>
+<li><a href="#13-install-the-tool-catalog-manager">1.3 Install the tool (catalog manager)</a></li>
+<li><a href="#14-sign-in-catalog-manager">1.4 Sign in (catalog manager)</a></li>
+</ul>
+</li>
+<li><a href="#2-export">2. Export</a><ul>
+<li><a href="#21-find-the-catalog-and-categories">2.1 Find the catalog and categories</a></li>
+<li><a href="#22-choose-what-to-export">2.2 Choose what to export</a></li>
+<li><a href="#23-send-the-workbook">2.3 Send the workbook</a></li>
+</ul>
+</li>
+<li><a href="#3-translate">3. Translate</a><ul>
+<li><a href="#31-the-workbook">3.1 The workbook</a></li>
+<li><a href="#32-the-rules">3.2 The rules</a></li>
+<li><a href="#33-what-not-to-do">3.3 What not to do</a></li>
+<li><a href="#34-csv-files">3.4 CSV files</a></li>
+</ul>
+</li>
+<li><a href="#4-import">4. Import</a><ul>
+<li><a href="#41-dry-run-first">4.1 Dry run first</a></li>
+<li><a href="#42-what-the-actions-mean">4.2 What the actions mean</a></li>
+<li><a href="#43-stale-rows">4.3 Stale rows</a></li>
+<li><a href="#44-import">4.4 Import</a></li>
+<li><a href="#45-if-the-import-stops">4.5 If the import stops</a></li>
+<li><a href="#46-check-the-storefront">4.6 Check the storefront</a></li>
+</ul>
+</li>
+<li><a href="#troubleshooting">Troubleshooting</a></li>
+</ul>
+</div>
+</nav>
+<main>
+<h1 id="vc-translate-user-manual">vc-translate user manual</h1>
+<p><code>vc-translate</code> moves the texts of a Virto Commerce catalog to Excel and back. You use it to translate product names, descriptions and multilanguage properties into other languages without editing products one by one in the back office.</p>
+<p>The work goes in four steps:</p>
+<table>
+<thead>
+<tr>
+<th>Step</th>
+<th>Who</th>
+<th>What happens</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="#1-set-up">1. Set up</a></td>
+<td>Administrator and catalog manager, once</td>
+<td>The catalog gets its languages, the manager gets an API key and installs the tool</td>
+</tr>
+<tr>
+<td><a href="#2-export">2. Export</a></td>
+<td>Catalog manager</td>
+<td>The tool writes a workbook with the texts to translate</td>
+</tr>
+<tr>
+<td><a href="#3-translate">3. Translate</a></td>
+<td>Translator</td>
+<td>The translator fills in one column per language in Excel</td>
+</tr>
+<tr>
+<td><a href="#4-import">4. Import</a></td>
+<td>Catalog manager</td>
+<td>The tool checks the workbook, shows what would change, then saves the translations</td>
+</tr>
+</tbody>
+</table>
+<p>Translators need only Excel. They don't install the tool and don't need access to the platform.</p>
+<p>For every option of every command, see the <a href="../README.md#command-reference">command reference</a> in the README.</p>
+<hr />
+<h2 id="1-set-up">1. Set up</h2>
+<h3 id="11-prepare-the-catalog-administrator">1.1 Prepare the catalog (administrator)</h3>
+<p>In the back office, open <strong>Catalog</strong>, select the catalog and check <strong>Languages</strong>:</p>
+<ul>
+<li>The <strong>default language</strong> is the source language. The tool reads it and never changes it.</li>
+<li>Every <strong>language you want to translate into</strong> must be in the list. Add the missing ones before you export. The tool exports and imports only languages of the catalog.</li>
+</ul>
+<p>Imported texts reach the storefront through the search index. Check that <strong>Settings &gt; Catalog &gt; Search &gt; Catalog.Search.EventBasedIndexation.Enable</strong> is on (it is by default). Each saved product is then re-indexed within seconds. If it is off, run indexing after every import.</p>
+<h3 id="12-create-an-api-key-administrator">1.2 Create an API key (administrator)</h3>
+<p>The tool signs in with an API key, not with a user name and password. The key acts with the permissions of the user it belongs to.</p>
+<ol>
+<li>In the back office, open <strong>Security &gt; Users</strong> and select the user the catalog manager works as. A dedicated user such as <code>translation-bot</code> is a good idea: you can see its changes and revoke its key on its own.</li>
+<li>Give the user a role with these permissions:</li>
+</ol>
+<table>
+<thead>
+<tr>
+<th>Task</th>
+<th>Permissions</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Export and dry-run imports</td>
+<td><code>catalog:read</code></td>
+</tr>
+<tr>
+<td>Import</td>
+<td><code>catalog:read</code> and <code>catalog:update</code></td>
+</tr>
+</tbody>
+</table>
+<p>Administrators have every permission.
+3. Open <strong>API keys</strong> on the user and create a key.
+4. Hand the key to the catalog manager over a safe channel, for example a password manager. Don't send it by e-mail or chat.</p>
+<p>To stop access later, delete or disable the key on the same page.</p>
+<h3 id="13-install-the-tool-catalog-manager">1.3 Install the tool (catalog manager)</h3>
+<p>You need the <a href="https://dotnet.microsoft.com/download">.NET 8 runtime</a> or later. Check with <code>dotnet --list-runtimes</code>.</p>
+<p>Install the tool:</p>
+<pre><code class="language-powershell">dotnet tool install -g VirtoCommerce.Translate
+</code></pre>
+<p>Until the package is published on a NuGet feed, install it from a <code>.nupkg</code> file. Download the <code>nupkg</code> artifact of a CI run of the <a href="https://github.com/VirtoCommerce/vc-translate/actions">vc-translate repository</a>, unpack it to a folder, and run:</p>
+<pre><code class="language-powershell">dotnet tool install -g VirtoCommerce.Translate --add-source C:\path\to\folder-with-nupkg
+</code></pre>
+<p>Check that it works:</p>
+<pre><code class="language-powershell">vc-translate --version
+</code></pre>
+<p>To update later, run <code>dotnet tool update -g VirtoCommerce.Translate</code> (with the same <code>--add-source</code> if you install from a file).</p>
+<p>If you can't install .NET, the tool also runs in Docker; see <a href="../README.md#install">Install</a> in the README.</p>
+<h3 id="14-sign-in-catalog-manager">1.4 Sign in (catalog manager)</h3>
+<p>Run <code>login</code> once with the address of the back office:</p>
+<pre><code class="language-powershell">vc-translate login --url https://admin.example.com
+</code></pre>
+<p>The tool asks for the API key. Paste it and press Enter; the key isn't shown while you type. The tool then:</p>
+<ul>
+<li>checks that the key works and which permissions it has;</li>
+<li>saves the key in the operating system's credential store (Windows Credential Manager, the macOS Keychain or the Linux keyring);</li>
+<li>remembers the URL, so later commands don't need <code>--url</code>.</li>
+</ul>
+<pre><code class="language-text">Signed in to https://admin.example.com/ as translation-bot. The key is saved in the OS credential store.
+</code></pre>
+<p>The key is never written to workbooks, logs or messages.</p>
+<p><strong>Several platforms</strong> (for example staging and production): run <code>login</code> for each URL. Commands use the URL of the last <code>login</code>; pass <code>--url</code> to choose another one.</p>
+<p><strong>Signing out:</strong> <code>vc-translate logout</code> removes the saved key.</p>
+<p><strong>Scripts and CI:</strong> instead of <code>login</code>, set the environment variables <code>VC_URL</code> and <code>VC_API_KEY</code>.</p>
+<hr />
+<h2 id="2-export">2. Export</h2>
+<h3 id="21-find-the-catalog-and-categories">2.1 Find the catalog and categories</h3>
+<p>List the catalogs and their languages:</p>
+<pre><code class="language-powershell">vc-translate catalogs
+</code></pre>
+<p>List the categories of a catalog, with their paths, codes and ids:</p>
+<pre><code class="language-powershell">vc-translate categories --catalog &quot;B2B Demo Catalog&quot;
+</code></pre>
+<p>You can name a catalog by its name or id, and a category by its id, code or path (<code>Car, SUV and Van/Tires</code>).</p>
+<h3 id="22-choose-what-to-export">2.2 Choose what to export</h3>
+<p>Export the whole catalog:</p>
+<pre><code class="language-powershell">vc-translate export --catalog &quot;B2B Demo Catalog&quot;
+</code></pre>
+<p>Usually you export a part of it. Combine these options:</p>
+<table>
+<thead>
+<tr>
+<th>You want</th>
+<th>Add</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The products of a category</td>
+<td><code>--category "Car, SUV and Van"</code> (repeat for more categories)</td>
+</tr>
+<tr>
+<td>Also the products of its sub-categories</td>
+<td><code>--include-subcategories</code></td>
+</tr>
+<tr>
+<td>Also the variations of each product</td>
+<td><code>--include-variations</code></td>
+</tr>
+<tr>
+<td>Specific products</td>
+<td><code>--sku ABC-123</code> (repeatable) or <code>--sku-file codes.txt</code> (one code per line)</td>
+</tr>
+<tr>
+<td>Leave some categories out</td>
+<td><code>--exclude-category "Car, SUV and Van/Clearance"</code></td>
+</tr>
+<tr>
+<td>Only some languages</td>
+<td><code>--languages de-DE,fr-FR</code> (default: every language except the default one)</td>
+</tr>
+<tr>
+<td>Only some kinds of text</td>
+<td><code>--fields name,description,properties</code> (default: all three)</td>
+</tr>
+<tr>
+<td>Only what still needs translating</td>
+<td><code>--status missing</code></td>
+</tr>
+<tr>
+<td>One workbook per language, one per translator</td>
+<td><code>--split-by-language</code></td>
+</tr>
+<tr>
+<td>A different file name or folder</td>
+<td><code>-o translations\tires.xlsx</code></td>
+</tr>
+</tbody>
+</table>
+<p>Example:</p>
+<pre><code class="language-powershell">vc-translate export --catalog &quot;B2B Demo Catalog&quot; --category &quot;Car, SUV and Van&quot; --include-subcategories --include-variations --languages de-DE,fr-FR
+</code></pre>
+<pre><code class="language-text">Selected 87 products (12 variations) from B2B Demo Catalog.
+Wrote 412 rows (de-DE, fr-FR) to B2B-Demo-Catalog_06f59_20261116-0946.xlsx
+</code></pre>
+<p>If a SKU from <code>--sku</code> or <code>--sku-file</code> doesn't exist, the tool lists it as a warning and exports the rest.</p>
+<p><strong>What gets exported:</strong></p>
+<ul>
+<li>the product <strong>name</strong>;</li>
+<li>each <strong>description</strong> (full review, quick review and so on), one row per description type;</li>
+<li>each <strong>multilanguage property</strong> that isn't a dictionary property. A property with several values gets one row per value: <code>property:Features[1]</code>, <code>property:Features[2]</code>…</li>
+</ul>
+<p>Values a variation inherits from its main product aren't exported for the variation. They are translated once, on the main product.</p>
+<h3 id="23-send-the-workbook">2.3 Send the workbook</h3>
+<p>Send the <code>.xlsx</code> file to the translators, together with <a href="#3-translate">section 3</a> of this manual. Return it soon: if someone edits a source text in the back office while the file is being translated, that row is rejected on import (see <a href="#stale-rows">Stale</a>).</p>
+<p>Keep the file name. Import uses the file to find the catalog and products.</p>
+<hr />
+<h2 id="3-translate">3. Translate</h2>
+<p>This section is for translators.</p>
+<h3 id="31-the-workbook">3.1 The workbook</h3>
+<p>The workbook has three sheets:</p>
+<ul>
+<li><strong>Translations:</strong> the texts. You work here.</li>
+<li><strong>Instructions:</strong> a short version of these rules.</li>
+<li><strong>Export Info:</strong> where the texts came from. Don't change it.</li>
+</ul>
+<p>On the Translations sheet, each row is one text of one product.</p>
+<table>
+<thead>
+<tr>
+<th>Column</th>
+<th>Contains</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Product Code, Product Id, Product Name, Category Path</td>
+<td>Which product the text belongs to</td>
+</tr>
+<tr>
+<td>Field</td>
+<td>Which text it is: <code>name</code>, <code>description:FullReview</code>, <code>property:Material</code>, <code>property:Features[2]</code>…</td>
+</tr>
+<tr>
+<td>Field Type</td>
+<td><code>Text</code> or <code>Html</code></td>
+</tr>
+<tr>
+<td>Source Language, Source Value</td>
+<td>The text to translate</td>
+</tr>
+<tr>
+<td><strong>Translation: de-DE</strong>, <strong>Translation: fr-FR</strong>…</td>
+<td><strong>Your translations, one column per language</strong></td>
+</tr>
+<tr>
+<td>Status: de-DE…</td>
+<td><code>Missing</code> or <code>Translated</code> when the file was exported. It doesn't update while you type</td>
+</tr>
+</tbody>
+</table>
+<p>The grey columns are locked. You type only in the white <strong>Translation</strong> columns.</p>
+<h3 id="32-the-rules">3.2 The rules</h3>
+<table>
+<thead>
+<tr>
+<th>In a Translation cell</th>
+<th>What happens on import</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>You type a text</td>
+<td>It's saved as the translation</td>
+</tr>
+<tr>
+<td>You leave the cell empty</td>
+<td>The current translation stays as it is</td>
+</tr>
+<tr>
+<td>You type <code>[DELETE]</code></td>
+<td>The current translation is removed; the other languages aren't touched</td>
+</tr>
+</tbody>
+</table>
+<p>A cell that already has text holds the current translation from the catalog. Change it only if it needs fixing. If you leave it as it is, nothing is saved for it.</p>
+<p><strong>Descriptions in HTML</strong> (Field Type <code>Html</code>): translate the text between the tags and keep the tags as they are.</p>
+<pre><code class="language-html">&lt;p&gt;Durable &lt;strong&gt;all-season&lt;/strong&gt; tire.&lt;/p&gt;
+&lt;p&gt;Robuster &lt;strong&gt;Ganzjahres&lt;/strong&gt;reifen.&lt;/p&gt;
+</code></pre>
+<p>Formatting tags such as <code>p</code>, <code>br</code>, <code>strong</code>, <code>em</code>, <code>ul</code>, <code>ol</code>, <code>li</code>, <code>a</code>, <code>h1</code>–<code>h6</code>, <code>table</code> and <code>img</code> are fine. Scripts, <code>iframe</code>, <code>style</code> blocks and event attributes such as <code>onclick</code> are rejected.</p>
+<p><strong>Lists</strong> (<code>property:Features[1]</code>, <code>[2]</code>, <code>[3]</code>…): translate every value of the list, in order. Each language must have as many values as it has rows filled from the top: you can't fill <code>[3]</code> while <code>[2]</code> stays empty. To remove values, delete from the last one up.</p>
+<p><strong>Text that looks like a formula:</strong> a translation starting with <code>=</code>, <code>+</code>, <code>-</code> or <code>@</code> stays text. Excel shows an apostrophe in front of it in the formula bar; it isn't part of the text.</p>
+<h3 id="33-what-not-to-do">3.3 What not to do</h3>
+<ul>
+<li>Don't rename, move, add or delete columns or sheets.</li>
+<li>Don't change the grey columns.</li>
+<li>Don't copy rows to other files and back. Filtering and sorting rows is fine.</li>
+<li>Save the file as <code>.xlsx</code> with the same name.</li>
+</ul>
+<h3 id="34-csv-files">3.4 CSV files</h3>
+<p>If you received a <code>.csv</code> file instead of a workbook, keep the same rules. When you save it in Excel, choose <strong>CSV UTF-8 (Comma delimited)</strong>, not plain <strong>CSV (Comma delimited)</strong>, or letters such as ä, é and ß are lost.</p>
+<hr />
+<h2 id="4-import">4. Import</h2>
+<p>This section is for the catalog manager.</p>
+<h3 id="41-dry-run-first">4.1 Dry run first</h3>
+<p>A dry run checks the workbook against the catalog as it is now and changes nothing:</p>
+<pre><code class="language-powershell">vc-translate import B2B-Demo-Catalog_06f59_20261116-0946.xlsx --dry-run
+</code></pre>
+<pre><code class="language-text">  de-DE: 23 Applied, 3 Unchanged, 1 Deleted, 1 Error
+Dry run: 9 product(s) would be saved; nothing was written.
+</code></pre>
+<p>It writes a results workbook next to the file: <code>B2B-Demo-Catalog_06f59_20261116-0946.xlsx.results.xlsx</code>. It has:</p>
+<ul>
+<li>a <strong>Results</strong> sheet: every row of the file, with an <strong>Action</strong> and a <strong>Message</strong> column per language;</li>
+<li>a <strong>Summary</strong> sheet: the counts per action and language.</li>
+</ul>
+<p>Filter the Action columns for <strong>Error</strong> and <strong>Stale</strong> and read the messages.</p>
+<h3 id="42-what-the-actions-mean">4.2 What the actions mean</h3>
+<table>
+<thead>
+<tr>
+<th>Action</th>
+<th>Meaning</th>
+<th>What to do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Applied</td>
+<td>The translation will be saved (or was saved)</td>
+<td>Nothing</td>
+</tr>
+<tr>
+<td>Deleted</td>
+<td><code>[DELETE]</code> removes the translation</td>
+<td>Nothing</td>
+</tr>
+<tr>
+<td>Unchanged</td>
+<td>The cell is empty, equals the current translation, or there's nothing to delete</td>
+<td>Nothing</td>
+</tr>
+<tr>
+<td>Skipped</td>
+<td>The text can't be saved here: the field isn't translatable, or the variation inherits it from its main product</td>
+<td>Translate it on the main product</td>
+</tr>
+<tr>
+<td>Stale</td>
+<td>The text changed in the catalog after the export</td>
+<td>See <a href="#stale-rows">Stale rows</a></td>
+</tr>
+<tr>
+<td>Error</td>
+<td>The row can't be saved; the message says why</td>
+<td>Fix the row, then run the dry run again</td>
+</tr>
+</tbody>
+</table>
+<p>Common errors and their fixes:</p>
+<table>
+<thead>
+<tr>
+<th>Message says</th>
+<th>Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Unknown product or field</td>
+<td>The product was deleted or the cell was moved. Check the row against the catalog</td>
+</tr>
+<tr>
+<td>Duplicate row</td>
+<td>The same product and field appear twice. Keep one</td>
+</tr>
+<tr>
+<td>Language not in the catalog</td>
+<td>Add the language to the catalog (section 1.1), or remove the column's translations</td>
+</tr>
+<tr>
+<td>HTML not allowed</td>
+<td>Remove the tag or attribute the message names</td>
+</tr>
+<tr>
+<td>A list value would leave a gap or move later values</td>
+<td>Fill the earlier values of the list too, or delete from the last value up</td>
+</tr>
+</tbody>
+</table>
+<h3 id="43-stale-rows"><a id="stale-rows"></a>4.3 Stale rows</h3>
+<p>A row is Stale when, after the export:</p>
+<ul>
+<li>someone changed the <strong>source text</strong> in the back office, so the translation may no longer match it; or</li>
+<li>someone changed the <strong>translation</strong> in the back office, and the workbook would overwrite that edit.</li>
+</ul>
+<p>Stale rows aren't saved. You can:</p>
+<ul>
+<li><strong>Re-export</strong> the products, copy the translations over and send the new rows back to the translator; or</li>
+<li><strong>review</strong> the rows in the results workbook and, if the translations are still right, import with <code>--accept-stale</code>. Each override is listed in the output.</li>
+</ul>
+<h3 id="44-import">4.4 Import</h3>
+<p>When the dry run looks right, run the same command without <code>--dry-run</code>:</p>
+<pre><code class="language-powershell">vc-translate import B2B-Demo-Catalog_06f59_20261116-0946.xlsx
+</code></pre>
+<pre><code class="language-text">  de-DE: 23 Applied, 3 Unchanged, 1 Deleted, 1 Error
+Saved 9 product(s).
+</code></pre>
+<p>The results workbook is written again, now with what was actually saved.</p>
+<p>What you can rely on:</p>
+<ul>
+<li>Only the languages and texts in the file are changed. The source language and the other languages stay as they are.</li>
+<li>Rows with an Error or Stale action are left out; the other rows of the same product are saved.</li>
+<li>If someone edits a product in the back office during the import, that product is reported as an Error instead of being overwritten.</li>
+<li>Importing the same file again saves nothing. After you fix some rows, you can import the whole file again.</li>
+</ul>
+<p>The command ends with exit code <code>0</code> when every row was saved, unchanged or skipped, <code>2</code> when some rows are Error or Stale, and <code>1</code> when the command itself failed.</p>
+<h3 id="45-if-the-import-stops">4.5 If the import stops</h3>
+<p>If the import is interrupted (network failure, Ctrl+C, a closed laptop), run the same command with <code>--resume</code>:</p>
+<pre><code class="language-powershell">vc-translate import B2B-Demo-Catalog_06f59_20261116-0946.xlsx --resume
+</code></pre>
+<p>Products already saved are skipped. The progress is kept in <code>&lt;file&gt;.checkpoint.json</code> next to the workbook and deleted when the import finishes. Don't edit the workbook in between: an edited file can't resume. To start over instead, delete the checkpoint file.</p>
+<p>If a row reports <strong>Probably saved</strong> or <strong>Maybe not saved</strong>, the platform didn't answer in time. Run the import again: rows that were saved come out Unchanged.</p>
+<h3 id="46-check-the-storefront">4.6 Check the storefront</h3>
+<p>Open a product on the storefront in the translated language. With event-based indexing on, the new texts show within a minute. Otherwise run indexing in the back office first.</p>
+<hr />
+<h2 id="troubleshooting">Troubleshooting</h2>
+<table>
+<thead>
+<tr>
+<th>Message</th>
+<th>Cause and fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>No platform URL</code> / <code>No API key</code></td>
+<td>Run <code>vc-translate login --url &lt;back office address&gt;</code></td>
+</tr>
+<tr>
+<td><code>The API key was not accepted</code></td>
+<td>The key is wrong or was revoked. Ask the administrator for a new one and run <code>login</code> again</td>
+</tr>
+<tr>
+<td><code>lacks the catalog:update permission; nothing was written</code></td>
+<td>The key's user may only read. Ask the administrator for <code>catalog:update</code> (section 1.2)</td>
+</tr>
+<tr>
+<td><code>The OS credential store isn't available</code></td>
+<td>Linux without a keyring: set <code>VC_URL</code> and <code>VC_API_KEY</code> instead</td>
+</tr>
+<tr>
+<td><code>... uses plain http; the API key is sent unencrypted</code></td>
+<td>Use the <code>https://</code> address of the back office</td>
+</tr>
+<tr>
+<td><code>... already exists. Use --force</code></td>
+<td>Choose another name with <code>-o</code>, or add <code>--force</code> to overwrite</td>
+</tr>
+<tr>
+<td><code>... characters don't fit in an Excel cell</code></td>
+<td>A text is longer than Excel allows. Export with <code>--format csv</code></td>
+</tr>
+<tr>
+<td><code>The file was exported from catalog X, not Y</code></td>
+<td>Import into the catalog the file came from</td>
+</tr>
+<tr>
+<td><code>... is left from an interrupted import</code></td>
+<td>Add <code>--resume</code>, or delete the checkpoint file to start over</td>
+</tr>
+<tr>
+<td><code>... isn't UTF-8 text</code></td>
+<td>The CSV was saved as plain "CSV (Comma delimited)". Save it again as "CSV UTF-8 (Comma delimited)"</td>
+</tr>
+<tr>
+<td>Many Stale rows</td>
+<td>The catalog changed after the export. See <a href="#stale-rows">Stale rows</a></td>
+</tr>
+</tbody>
+</table>
+<p>For anything else, run the command again with <code>--verbose</code>. The tool writes a <code>.log</code> file next to the workbook with every request and every row decision; send it to support. The log never contains the API key.</p>
+<p class="source">Generated from user-manual.md by build-user-manual.py. Edit the Markdown file, then rebuild.</p>
+</main>
+</div>
+</body>
+</html>

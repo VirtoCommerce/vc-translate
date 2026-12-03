@@ -12,7 +12,11 @@ $ErrorActionPreference = 'Stop'
 $pgdata = Join-Path $Root 'pgdata'
 & (Join-Path $PgBin 'pg_ctl.exe') -D $pgdata status | Out-Null
 if ($LASTEXITCODE -ne 0) {
-    & (Join-Path $PgBin 'pg_ctl.exe') -D $pgdata -o "-p $PgPort -c listen_addresses=localhost" -l (Join-Path $Root 'pgdata.log') -w start | Out-Null
+    # Started through the shell so postgres doesn't inherit this script's output handles: with '| Out-Null' the
+    # script waited for the server process to exit, i.e. forever
+    $pg = Start-Process (Join-Path $PgBin 'pg_ctl.exe') -ArgumentList '-D', "`"$pgdata`"", '-o', "`"-p $PgPort -c listen_addresses=localhost`"", '-l', "`"$(Join-Path $Root 'pgdata.log')`"", '-w', 'start' -WindowStyle Hidden -PassThru
+    $pg.WaitForExit()
+    if ($pg.ExitCode -ne 0) { throw "pg_ctl start failed with $($pg.ExitCode). See $Root\pgdata.log" }
 }
 
 $url = "http://localhost:$PlatformPort"

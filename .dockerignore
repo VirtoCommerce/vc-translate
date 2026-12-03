@@ -1,0 +1,15 @@
+**/bin/
+**/obj/
+artifacts/
+tests/
+spikes/
+env/
+docs/
+.git/
+.github/
+.vs/
+.vscode/
+*.xlsx
+*.csv
+*.log
+*.checkpoint.json

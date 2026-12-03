@@ -106,8 +106,12 @@ foreach ($p in $props) {
 }
 Write-Host "Created $($props.Count) properties"
 
+# Fixed, increasing value ids: the platform returns values sorted by id, and ids it generates for values saved
+# together come back in random order (F10), which would change what Features[1] is on every re-seed
+$script:pvCount = 0
 function PV([hashtable]$prop, [string]$lang, $value) {
-    $v = @{ propertyId = $prop.id; propertyName = $prop.name; valueType = $prop.valueType; value = $value }
+    $script:pvCount++
+    $v = @{ id = ('vcst6666-pv-{0:000}' -f $script:pvCount); propertyId = $prop.id; propertyName = $prop.name; valueType = $prop.valueType; value = $value }
     if ($lang) { $v['languageCode'] = $lang }
     return $v
 }

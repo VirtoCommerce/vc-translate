@@ -6,7 +6,7 @@
   Everything lives under -Root; nothing system-wide is installed or changed:
     <Root>\pgdata     own PostgreSQL cluster (trust auth, localhost only) on -PgPort, using existing PostgreSQL binaries
     <Root>\tools      vc-build (VirtoCommerce.GlobalTool) as a local tool
-    <Root>\platform   platform + the stable commerce bundle + latest Catalog/Seo/LuceneSearch
+    <Root>\platform   platform + the stable commerce bundle + latest Catalog/Seo/LuceneSearch + the Vue back office (AdminShell)
   Then starts the platform, creates an API key for 'admin' directly in the database
   (no password needed) and writes it to spikes/.vc-local.env (git-ignored).
   Finally seeds the test catalog with spikes/seed-test-catalog.ps1.
@@ -23,7 +23,10 @@ param(
     [int]$PlatformPort = 10646,
     [string]$PlatformVersion = '3.1096.0',
     [string]$VcBuildVersion = '3.1001.0',
-    [string[]]$Modules = @('VirtoCommerce.Catalog', 'VirtoCommerce.Seo', 'VirtoCommerce.LuceneSearch'),
+    # AdminShell is the back office UI (Vue, vc-shell): since platform 3.1095 the back office is a module of its own,
+    # and without one the platform has no admin pages, only the REST API. VirtoCommerce.AdminAngularJs is the older
+    # AngularJS back office; install one or the other.
+    [string[]]$Modules = @('VirtoCommerce.Catalog', 'VirtoCommerce.Seo', 'VirtoCommerce.LuceneSearch', 'VirtoCommerce.AdminShell'),
     # Re-install -Modules on an existing install (platform must be stopped)
     [switch]$UpdateModules
 )
@@ -38,9 +41,13 @@ if (-not (Test-Path (Join-Path $pgdata 'PG_VERSION'))) {
     & (Join-Path $PgBin 'initdb.exe') -D $pgdata -U postgres -A trust -E UTF8 --locale=C | Out-Null
     Write-Host "Initialized PostgreSQL cluster in $pgdata"
 }
+# start-platform.ps1 starts the cluster (without inheriting this script's output handles) and the platform; here only
+# the cluster is needed, so start it the same way
 & (Join-Path $PgBin 'pg_ctl.exe') -D $pgdata status | Out-Null
 if ($LASTEXITCODE -ne 0) {
-    & (Join-Path $PgBin 'pg_ctl.exe') -D $pgdata -o "-p $PgPort -c listen_addresses=localhost" -l (Join-Path $Root 'pgdata.log') -w start | Out-Null
+    $pg = Start-Process (Join-Path $PgBin 'pg_ctl.exe') -ArgumentList '-D', "`"$pgdata`"", '-o', "`"-p $PgPort -c listen_addresses=localhost`"", '-l', "`"$(Join-Path $Root 'pgdata.log')`"", '-w', 'start' -WindowStyle Hidden -PassThru
+    $pg.WaitForExit()
+    if ($pg.ExitCode -ne 0) { throw "pg_ctl start failed with $($pg.ExitCode). See $Root\pgdata.log" }
 }
 $hasDb = & $psql -h localhost -p $PgPort -U postgres -At -c "select 1 from pg_database where datname='vctranslate'"
 if ($hasDb -ne '1') { & (Join-Path $PgBin 'createdb.exe') -h localhost -p $PgPort -U postgres vctranslate }
@@ -68,7 +75,7 @@ finally { Pop-Location }
 Write-Host "Platform $PlatformVersion with modules in $platformDir"
 
 # 3. Start the platform
-& (Join-Path $PSScriptRoot 'start-platform.ps1') -Root $Root -PgPort $PgPort -PlatformPort $PlatformPort
+& (Join-Path $PSScriptRoot 'start-platform.ps1') -Root $Root -PgBin $PgBin -PgPort $PgPort -PlatformPort $PlatformPort
 
 # 4. API key for admin, stored only in the git-ignored env file
 $envFile = Join-Path $repo 'spikes\.vc-local.env'
