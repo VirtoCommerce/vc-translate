@@ -6,7 +6,7 @@
 - Rows whose source text changed since the export are rejected.
 - A dry run shows every change before anything is written.
 
-To try it on a local platform with ready-made workbooks, see the [demo guide](demo/README.md).
+For a step-by-step guide for administrators, catalog managers and translators, see the [user manual](docs/user-manual.md) (also as a single [HTML page](docs/user-manual.html) to send or print). To try it on a local platform with ready-made workbooks, see the [demo guide](demo/README.md).
 
 Story: [VCST-6666](https://virtocommerce.atlassian.net/browse/VCST-6666). Plan: [docs/VCST-6666-development-plan.md](docs/VCST-6666-development-plan.md).
 
