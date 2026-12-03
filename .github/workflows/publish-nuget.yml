@@ -1,0 +1,79 @@
+name: Publish NuGet
+
+# Run manually (Actions -> Publish NuGet -> Run workflow) to publish the VirtoCommerce.Translate
+# dotnet tool to nuget.org:
+#   - from main:         a release, <VersionPrefix> from Directory.Build.props (e.g. 0.1.0).
+#                        Bump VersionPrefix first: an existing version fails the push.
+#   - from other branch: an alpha, <VersionPrefix>-alpha.<run number> (e.g. 0.1.0-alpha.42).
+#
+# Trusted Publishing: the nuget.org policy names this repository and this workflow file
+# (publish-nuget.yml), with no environment. No NUGET_KEY secret is involved.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+
+      - name: Version
+        id: version
+        run: |
+          PREFIX=$(dotnet msbuild src/vc-translate/vc-translate.csproj -getProperty:VersionPrefix)
+          if [[ ! "$PREFIX" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::VersionPrefix '$PREFIX' is not <major>.<minor>.<patch>."
+            exit 1
+          fi
+          if [[ "$GITHUB_REF" == refs/heads/main ]]; then
+            VERSION="$PREFIX"
+          elif [[ "$GITHUB_REF" == refs/heads/* ]]; then
+            VERSION="$PREFIX-alpha.$GITHUB_RUN_NUMBER"
+          else
+            echo "::error::Run the workflow from a branch, not from '$GITHUB_REF'."
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "### VirtoCommerce.Translate $VERSION from \`$GITHUB_REF_NAME\`" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Build
+        run: dotnet build VcTranslate.slnx -c Release -p:Version=${{ steps.version.outputs.version }}
+
+      - name: Test
+        run: dotnet test VcTranslate.slnx -c Release --no-build
+
+      - name: Pack
+        run: >
+          dotnet pack src/vc-translate/vc-translate.csproj -c Release --no-build
+          -p:Version=${{ steps.version.outputs.version }} -o artifacts
+
+      # Trusted Publishing: swap the GitHub OIDC token for a ~1h nuget.org key, minted right before push.
+      - name: NuGet login (OIDC -> temp API key)
+        id: nuget_login
+        uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1.2.0
+        with:
+          # nuget.org user that created the trust policy (shared service account).
+          user: virto
+
+      # No --skip-duplicate: a release whose version is already on nuget.org must fail,
+      # not report success without publishing anything.
+      - name: Push to nuget.org
+        env:
+          NUGET_KEY: ${{ steps.nuget_login.outputs.NUGET_API_KEY }}
+        run: |
+          dotnet nuget push "artifacts/*.nupkg" \
+            --source https://api.nuget.org/v3/index.json \
+            --api-key "$NUGET_KEY"
