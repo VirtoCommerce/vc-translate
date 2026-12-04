@@ -56,19 +56,13 @@ Install the tool:
 dotnet tool install -g VirtoCommerce.Translate
 ```
 
-Until the package is published on a NuGet feed, install it from a `.nupkg` file. Download the `nupkg` artifact of a CI run of the [vc-translate repository](https://github.com/VirtoCommerce/vc-translate/actions), unpack it to a folder, and run:
-
-```powershell
-dotnet tool install -g VirtoCommerce.Translate --add-source C:\path\to\folder-with-nupkg
-```
-
 Check that it works:
 
 ```powershell
 vc-translate --version
 ```
 
-To update later, run `dotnet tool update -g VirtoCommerce.Translate` (with the same `--add-source` if you install from a file).
+To update later, run `dotnet tool update -g VirtoCommerce.Translate`.
 
 If you can't install .NET, the tool also runs in Docker; see [Install](../README.md#install) in the README.
 

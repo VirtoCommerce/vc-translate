@@ -175,13 +175,10 @@ th { background: var(--th-bg); }
 <p>Install the tool:</p>
 <pre><code class="language-powershell">dotnet tool install -g VirtoCommerce.Translate
 </code></pre>
-<p>Until the package is published on a NuGet feed, install it from a <code>.nupkg</code> file. Download the <code>nupkg</code> artifact of a CI run of the <a href="https://github.com/VirtoCommerce/vc-translate/actions">vc-translate repository</a>, unpack it to a folder, and run:</p>
-<pre><code class="language-powershell">dotnet tool install -g VirtoCommerce.Translate --add-source C:\path\to\folder-with-nupkg
-</code></pre>
 <p>Check that it works:</p>
 <pre><code class="language-powershell">vc-translate --version
 </code></pre>
-<p>To update later, run <code>dotnet tool update -g VirtoCommerce.Translate</code> (with the same <code>--add-source</code> if you install from a file).</p>
+<p>To update later, run <code>dotnet tool update -g VirtoCommerce.Translate</code>.</p>
 <p>If you can't install .NET, the tool also runs in Docker; see <a href="../README.md#install">Install</a> in the README.</p>
 <h3 id="14-sign-in-catalog-manager">1.4 Sign in (catalog manager)</h3>
 <p>Run <code>login</code> once with the address of the back office:</p>
